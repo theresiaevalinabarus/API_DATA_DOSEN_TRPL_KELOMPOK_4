@@ -34,6 +34,7 @@ class Filters extends BaseFilters
         'cors'          => Cors::class,
         'apiKey' => ApiKeyFilter::class,
         'apiToken'       => \App\Filters\ApiTokenFilter::class,
+        'rateLimit' => \App\Filters\RateLimitFilter::class,
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,

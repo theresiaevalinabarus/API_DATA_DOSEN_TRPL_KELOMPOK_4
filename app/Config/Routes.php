@@ -119,7 +119,9 @@ $routes->group('api', [
     // API AUTHENTICATION
     // =================================
 
-    $routes->post('auth/login', 'AuthApi::login');
+    $routes->post('auth/login', 'AuthApi::login', [
+    'filter' => 'rateLimit:5,60'
+]);
 $routes->get('auth/verify', 'AuthApi::verify', [
     'filter' => 'apiToken:admin'
 ]);
