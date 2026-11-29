@@ -4,21 +4,11 @@ namespace Config;
 
 use CodeIgniter\Config\BaseConfig;
 
-/**
- * Cross-Origin Resource Sharing (CORS) Configuration
- *
- * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS
- */
 class Cors extends BaseConfig
 {
-    /**
-     * Default CORS configuration.
-     *
-     * @var array
-     */
     public array $default = [
 
-        // Website Kelompok 3 yang diizinkan mengakses API Dosen
+        // Origin website yang diizinkan
         'allowedOrigins' => [
             'http://siakad-matkul.rf.gd',
         ],
@@ -30,15 +20,15 @@ class Cors extends BaseConfig
 
         // Header yang diizinkan
         'allowedHeaders' => [
-            'Content-Type',
-            'Authorization',
-            'X-API-KEY',
-            'Accept',
+            'content-type',
+            'authorization',
+            'x-api-key',
+            'accept',
         ],
 
         'exposedHeaders' => [],
 
-        // HTTP methods yang diizinkan
+        // Metode HTTP yang diizinkan
         'allowedMethods' => [
             'GET',
             'POST',
