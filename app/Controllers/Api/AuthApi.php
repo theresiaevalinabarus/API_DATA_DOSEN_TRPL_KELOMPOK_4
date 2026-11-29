@@ -14,23 +14,32 @@ class AuthApi extends Controller
     }
 
     /**
-     * Login API Admin
+     * LOGIN API ADMIN
      */
     public function login()
     {
-        // Ambil data dari form
+        // 1. Ambil data POST
         $data = $this->request->getPost();
 
-        // Jika form tidak terbaca, coba JSON
+        // 2. Fallback: baca raw body
+        if (empty($data)) {
+            $rawBody = $this->request->getBody();
+
+            if (!empty($rawBody)) {
+                parse_str($rawBody, $data);
+            }
+        }
+
+        // 3. Fallback: baca JSON
         if (empty($data)) {
             $data = $this->request->getJSON(true) ?? [];
         }
 
-        // Ambil username/email dan password
+        // 4. Ambil username/email dan password
         $identifier = trim((string) ($data['username'] ?? $data['email'] ?? ''));
         $password   = (string) ($data['password'] ?? '');
 
-        // Validasi input
+        // 5. Validasi input
         if ($identifier === '' || $password === '') {
             return $this->response
                 ->setStatusCode(400)
@@ -40,7 +49,7 @@ class AuthApi extends Controller
                 ]);
         }
 
-        // Cari admin berdasarkan username atau email
+        // 6. Cari admin berdasarkan username/email
         $admin = $this->db->table('admin')
             ->groupStart()
                 ->where('username', $identifier)
@@ -49,7 +58,7 @@ class AuthApi extends Controller
             ->get()
             ->getRowArray();
 
-        // Validasi akun
+        // 7. Validasi akun admin
         if (
             !$admin ||
             !isset($admin['is_active']) ||
@@ -64,27 +73,47 @@ class AuthApi extends Controller
                 ]);
         }
 
-        // Generate token acak
-        $token = bin2hex(random_bytes(32));
+        // 8. Generate token acak
+        try {
+            $token = bin2hex(random_bytes(32));
+        } catch (\Throwable $e) {
+            log_message('error', 'Gagal menghasilkan token API: ' . $e->getMessage());
 
-        // Hash token sebelum disimpan
+            return $this->response
+                ->setStatusCode(500)
+                ->setJSON([
+                    'status'  => false,
+                    'message' => 'Gagal menghasilkan token autentikasi.'
+                ]);
+        }
+
+        // 9. Hash token
         $tokenHash = hash('sha256', $token);
 
-        // Token berlaku 24 jam
+        // 10. Masa berlaku token 24 jam
         $expiresAt = date('Y-m-d H:i:s', time() + (24 * 60 * 60));
 
-        // Simpan token ke database
-        $saved = $this->db->table('api_tokens')->insert([
-            'id_admin'   => $admin['id_admin'],
-            'token_hash' => $tokenHash,
-            'token_name' => 'API Login',
-            'expires_at' => $expiresAt
-        ]);
+        // 11. Simpan token ke database
+        try {
+            $saved = $this->db->table('api_tokens')->insert([
+                'id_admin'   => $admin['id_admin'],
+                'token_hash' => $tokenHash,
+                'token_name' => 'API Login',
+                'expires_at' => $expiresAt
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Gagal menyimpan token API: ' . $e->getMessage());
 
-        // Jika penyimpanan token gagal
+            return $this->response
+                ->setStatusCode(500)
+                ->setJSON([
+                    'status'  => false,
+                    'message' => 'Gagal menyimpan token autentikasi.'
+                ]);
+        }
+
+        // 12. Jika penyimpanan gagal
         if (!$saved) {
-            log_message('error', 'Gagal menyimpan token API Admin.');
-
             return $this->response
                 ->setStatusCode(500)
                 ->setJSON([
@@ -93,7 +122,7 @@ class AuthApi extends Controller
                 ]);
         }
 
-        // Respons login berhasil
+        // 13. Respons login berhasil
         return $this->response
             ->setStatusCode(200)
             ->setJSON([
@@ -113,8 +142,8 @@ class AuthApi extends Controller
     }
 
     /**
-     * Verifikasi Token
-     * Route ini dilindungi ApiTokenFilter
+     * VERIFIKASI TOKEN
+     * Dilindungi filter apiToken
      */
     public function verify()
     {
