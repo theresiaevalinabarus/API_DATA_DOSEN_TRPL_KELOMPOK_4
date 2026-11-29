@@ -3,7 +3,6 @@
 namespace App\Controllers\Api;
 
 use App\Controllers\BaseController;
-use CodeIgniter\HTTP\ResponseInterface;
 
 class AuthApi extends BaseController
 {
@@ -34,24 +33,11 @@ class AuthApi extends BaseController
             }
         }
 
-        // 4. DIAGNOSIS SEMENTARA
-        // Tidak menampilkan nilai password maupun token.
-        return $this->response->setJSON([
-            'debug_content_type' => $this->request->getHeaderLine('Content-Type'),
-            'debug_post_keys' => array_keys($this->request->getPost() ?? []),
-            'debug_json_keys' => array_keys($this->request->getJSON(true) ?? []),
-            'debug_body_length' => strlen($this->request->getBody()),
-            'debug_data_keys' => array_keys(is_array($data) ? $data : [])
-        ])->setStatusCode(200);
-
-        /*
-         * LOGIN NORMAL AKAN DILANJUTKAN SETELAH DIAGNOSIS.
-         * Bagian di bawah ini sengaja belum dijalankan sementara.
-         */
-
+        // 4. Ambil username/email dan password
         $identifier = trim((string) ($data['username'] ?? $data['email'] ?? ''));
-        $password = (string) ($data['password'] ?? '');
+        $password   = (string) ($data['password'] ?? '');
 
+        // 5. Validasi input
         if ($identifier === '' || $password === '') {
             return $this->response->setJSON([
                 'status'  => false,
@@ -59,8 +45,10 @@ class AuthApi extends BaseController
             ])->setStatusCode(400);
         }
 
+        // 6. Koneksi database
         $db = \Config\Database::connect();
 
+        // 7. Cari admin berdasarkan username atau email
         $admin = $db->table('admin')
             ->groupStart()
                 ->where('username', $identifier)
@@ -69,6 +57,7 @@ class AuthApi extends BaseController
             ->get()
             ->getRowArray();
 
+        // 8. Validasi akun dan password
         if (!$admin || !password_verify($password, $admin['password'])) {
             return $this->response->setJSON([
                 'status'  => false,
@@ -76,31 +65,48 @@ class AuthApi extends BaseController
             ])->setStatusCode(401);
         }
 
-        // Generate token
-        $token = bin2hex(random_bytes(32));
-        $tokenHash = hash('sha256', $token);
+        // 9. Validasi status akun
+        if (isset($admin['status']) && $admin['status'] !== 'aktif') {
+            return $this->response->setJSON([
+                'status'  => false,
+                'message' => 'Akun tidak aktif.'
+            ])->setStatusCode(403);
+        }
 
-        $expiresAt = date('Y-m-d H:i:s', time() + 86400);
+        // 10. Generate token
+        $token      = bin2hex(random_bytes(32));
+        $tokenHash  = hash('sha256', $token);
+        $expiresAt  = date('Y-m-d H:i:s', time() + 86400);
 
-        $db->table('api_tokens')->insert([
+        // 11. Simpan hash token ke database
+        $insert = $db->table('api_tokens')->insert([
             'id_admin'   => $admin['id_admin'],
             'token_hash' => $tokenHash,
             'token_name' => 'API Login',
             'expires_at' => $expiresAt
         ]);
 
+        // 12. Periksa apakah token berhasil disimpan
+        if (!$insert) {
+            return $this->response->setJSON([
+                'status'  => false,
+                'message' => 'Gagal menyimpan token.'
+            ])->setStatusCode(500);
+        }
+
+        // 13. Login berhasil
         return $this->response->setJSON([
             'status'     => true,
             'message'    => 'Login berhasil.',
             'token'      => $token,
-            'token_type'  => 'Bearer',
-            'expires_at'  => $expiresAt,
+            'token_type' => 'Bearer',
+            'expires_at' => $expiresAt,
             'user'       => [
                 'id_admin'   => $admin['id_admin'],
                 'nama_admin' => $admin['nama_admin'],
                 'username'   => $admin['username'],
                 'email'      => $admin['email'],
-                'role'       => $admin['role']
+                'role'       => $admin['role'] ?? 'admin'
             ]
         ])->setStatusCode(200);
     }
