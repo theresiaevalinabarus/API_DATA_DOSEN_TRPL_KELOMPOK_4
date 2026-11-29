@@ -10,20 +10,28 @@ class RateLimitFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
+        // LOG untuk memastikan filter benar-benar dijalankan
+        log_message('error', 'RATE LIMIT FILTER AKTIF');
+
+        // Batas percobaan dan waktu
         $maxAttempts = isset($arguments[0]) ? (int) $arguments[0] : 5;
         $windowSeconds = isset($arguments[1]) ? (int) $arguments[1] : 60;
 
         $maxAttempts = max(1, $maxAttempts);
         $windowSeconds = max(1, $windowSeconds);
 
+        // Menggunakan cache CI4
         $cache = service('cache');
 
+        // Mengambil IP pengguna
         $ip = $request->getIPAddress();
 
+        // Key cache berdasarkan IP
         $key = 'rate_limit_login_' . hash('sha256', $ip);
 
         $now = time();
 
+        // Mengambil data percobaan sebelumnya
         $attempts = $cache->get($key);
 
         if (!is_array($attempts)) {
@@ -38,6 +46,8 @@ class RateLimitFilter implements FilterInterface
 
         // Jika batas percobaan sudah tercapai
         if (count($attempts) >= $maxAttempts) {
+            log_message('error', 'RATE LIMIT TERCAPAI');
+
             return service('response')
                 ->setStatusCode(429)
                 ->setJSON([
@@ -49,7 +59,10 @@ class RateLimitFilter implements FilterInterface
         // Catat percobaan request
         $attempts[] = $now;
 
+        // Simpan ke cache
         $cache->save($key, $attempts, $windowSeconds);
+
+        log_message('error', 'RATE LIMIT: PERCOBAAN TERCATAT = ' . count($attempts));
 
         return null;
     }
