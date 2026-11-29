@@ -18,10 +18,21 @@ class AuthApi extends Controller
      */
     public function login()
     {
-        // 1. Ambil data POST
+        // =========================================
+        // 1. AMBIL DATA POST FORM
+        // =========================================
         $data = $this->request->getPost();
 
-        // 2. Fallback: baca raw body
+        // =========================================
+        // 2. FALLBACK: BACA JSON
+        // =========================================
+        if (empty($data)) {
+            $data = $this->request->getJSON(true) ?? [];
+        }
+
+        // =========================================
+        // 3. FALLBACK: BACA RAW BODY FORM
+        // =========================================
         if (empty($data)) {
             $rawBody = $this->request->getBody();
 
@@ -30,16 +41,20 @@ class AuthApi extends Controller
             }
         }
 
-        // 3. Fallback: baca JSON
-        if (empty($data)) {
-            $data = $this->request->getJSON(true) ?? [];
+        // Pastikan data berbentuk array
+        if (!is_array($data)) {
+            $data = [];
         }
 
-        // 4. Ambil username/email dan password
+        // =========================================
+        // 4. AMBIL USERNAME/EMAIL DAN PASSWORD
+        // =========================================
         $identifier = trim((string) ($data['username'] ?? $data['email'] ?? ''));
         $password   = (string) ($data['password'] ?? '');
 
-        // 5. Validasi input
+        // =========================================
+        // 5. VALIDASI INPUT
+        // =========================================
         if ($identifier === '' || $password === '') {
             return $this->response
                 ->setStatusCode(400)
@@ -49,20 +64,36 @@ class AuthApi extends Controller
                 ]);
         }
 
-        // 6. Cari admin berdasarkan username/email
-        $admin = $this->db->table('admin')
-            ->groupStart()
-                ->where('username', $identifier)
-                ->orWhere('email', $identifier)
-            ->groupEnd()
-            ->get()
-            ->getRowArray();
+        // =========================================
+        // 6. CARI ADMIN BERDASARKAN USERNAME/EMAIL
+        // =========================================
+        try {
+            $admin = $this->db->table('admin')
+                ->groupStart()
+                    ->where('username', $identifier)
+                    ->orWhere('email', $identifier)
+                ->groupEnd()
+                ->get()
+                ->getRowArray();
+        } catch (\Throwable $e) {
+            log_message('error', 'Kesalahan query login API: ' . $e->getMessage());
 
-        // 7. Validasi akun admin
+            return $this->response
+                ->setStatusCode(500)
+                ->setJSON([
+                    'status'  => false,
+                    'message' => 'Terjadi kesalahan pada server.'
+                ]);
+        }
+
+        // =========================================
+        // 7. VALIDASI AKUN DAN PASSWORD
+        // =========================================
         if (
             !$admin ||
             !isset($admin['is_active']) ||
             !$admin['is_active'] ||
+            !isset($admin['password']) ||
             !password_verify($password, $admin['password'])
         ) {
             return $this->response
@@ -73,7 +104,9 @@ class AuthApi extends Controller
                 ]);
         }
 
-        // 8. Generate token acak
+        // =========================================
+        // 8. GENERATE TOKEN ACAK
+        // =========================================
         try {
             $token = bin2hex(random_bytes(32));
         } catch (\Throwable $e) {
@@ -87,13 +120,19 @@ class AuthApi extends Controller
                 ]);
         }
 
-        // 9. Hash token
+        // =========================================
+        // 9. HASH TOKEN
+        // =========================================
         $tokenHash = hash('sha256', $token);
 
-        // 10. Masa berlaku token 24 jam
+        // =========================================
+        // 10. MASA BERLAKU TOKEN 24 JAM
+        // =========================================
         $expiresAt = date('Y-m-d H:i:s', time() + (24 * 60 * 60));
 
-        // 11. Simpan token ke database
+        // =========================================
+        // 11. SIMPAN TOKEN KE DATABASE
+        // =========================================
         try {
             $saved = $this->db->table('api_tokens')->insert([
                 'id_admin'   => $admin['id_admin'],
@@ -112,7 +151,9 @@ class AuthApi extends Controller
                 ]);
         }
 
-        // 12. Jika penyimpanan gagal
+        // =========================================
+        // 12. VALIDASI PENYIMPANAN TOKEN
+        // =========================================
         if (!$saved) {
             return $this->response
                 ->setStatusCode(500)
@@ -122,7 +163,9 @@ class AuthApi extends Controller
                 ]);
         }
 
-        // 13. Respons login berhasil
+        // =========================================
+        // 13. LOGIN BERHASIL
+        // =========================================
         return $this->response
             ->setStatusCode(200)
             ->setJSON([
@@ -131,7 +174,7 @@ class AuthApi extends Controller
                 'token'      => $token,
                 'token_type' => 'Bearer',
                 'expires_at' => $expiresAt,
-                'user'        => [
+                'user'       => [
                     'id_admin'   => $admin['id_admin'],
                     'nama_admin' => $admin['nama_admin'],
                     'username'   => $admin['username'],
