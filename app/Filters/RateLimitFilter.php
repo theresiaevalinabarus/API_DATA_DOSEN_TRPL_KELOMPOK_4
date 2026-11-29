@@ -10,43 +10,47 @@ class RateLimitFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
-        // LOG untuk memastikan filter benar-benar dijalankan
-        log_message('error', 'RATE LIMIT FILTER AKTIF');
-
-        // Batas percobaan dan waktu
+        // Konfigurasi batas request
         $maxAttempts = isset($arguments[0]) ? (int) $arguments[0] : 5;
         $windowSeconds = isset($arguments[1]) ? (int) $arguments[1] : 60;
 
         $maxAttempts = max(1, $maxAttempts);
         $windowSeconds = max(1, $windowSeconds);
 
-        // Menggunakan cache CI4
+        // Log untuk diagnosis
+        log_message('debug', 'RateLimitFilter dijalankan.');
+
+        // Ambil layanan cache
         $cache = service('cache');
 
-        // Mengambil IP pengguna
+        // Identifikasi pengguna berdasarkan IP
         $ip = $request->getIPAddress();
-
-        // Key cache berdasarkan IP
         $key = 'rate_limit_login_' . hash('sha256', $ip);
 
         $now = time();
 
-        // Mengambil data percobaan sebelumnya
+        // Ambil data percobaan sebelumnya
         $attempts = $cache->get($key);
 
         if (!is_array($attempts)) {
             $attempts = [];
         }
 
-        // Hapus percobaan yang sudah melewati jendela waktu
+        // Hanya pertahankan percobaan dalam jangka waktu yang ditentukan
         $attempts = array_filter(
             $attempts,
-            static fn ($timestamp) => $timestamp > ($now - $windowSeconds)
+            static function ($timestamp) use ($now, $windowSeconds) {
+                return is_numeric($timestamp)
+                    && $timestamp > ($now - $windowSeconds);
+            }
         );
 
-        // Jika batas percobaan sudah tercapai
+        // Periksa apakah batas request telah tercapai
         if (count($attempts) >= $maxAttempts) {
-            log_message('error', 'RATE LIMIT TERCAPAI');
+            log_message(
+                'warning',
+                'Rate limit login tercapai untuk IP hash: ' . hash('sha256', $ip)
+            );
 
             return service('response')
                 ->setStatusCode(429)
@@ -56,13 +60,21 @@ class RateLimitFilter implements FilterInterface
                 ]);
         }
 
-        // Catat percobaan request
+        // Catat request saat ini
         $attempts[] = $now;
 
-        // Simpan ke cache
-        $cache->save($key, $attempts, $windowSeconds);
+        // Simpan hitungan request ke cache
+        $saved = $cache->save($key, array_values($attempts), $windowSeconds);
 
-        log_message('error', 'RATE LIMIT: PERCOBAAN TERCATAT = ' . count($attempts));
+        // Log diagnosis
+        log_message(
+            'debug',
+            'Rate limit request tercatat: ' . count($attempts)
+        );
+
+        if ($saved === false) {
+            log_message('error', 'Gagal menyimpan data rate limit ke cache.');
+        }
 
         return null;
     }
