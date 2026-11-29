@@ -18,8 +18,10 @@ class AuthApi extends Controller
      */
     public function login()
     {
-        $identifier = trim((string) $this->request->getPost('username'));
-        $password   = (string) $this->request->getPost('password');
+       $data = $this->request->getPost();
+
+$identifier = trim((string) ($data['username'] ?? ''));
+$password   = (string) ($data['password'] ?? '');
 
         if ($identifier === '' || $password === '') {
             return $this->response
