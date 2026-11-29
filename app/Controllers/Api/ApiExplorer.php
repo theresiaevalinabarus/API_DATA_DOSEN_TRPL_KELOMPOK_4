@@ -135,8 +135,8 @@ $group3Url = base_url('matkul_proxy.php?path=matkul');
         // VALIDASI HOST
         // =====================================
 
-        $configuredHosts = getenv('API_EXPLORER_ALLOWED_HOSTS')
-            ?: 'api-data-dosen-trpl-kelompok-4.hostless.app';
+      $configuredHosts = getenv('API_EXPLORER_ALLOWED_HOSTS')
+    ?: 'api-data-dosen-trpl-kelompok-4.hostless.app,api.jsdwaltrpl.my.id';
 
         $allowedHosts = array_filter(
             array_map(

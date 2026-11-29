@@ -1,10 +1,29 @@
 <?= $this->extend('layouts/main') ?>
-
 <?= $this->section('content') ?>
 
 <style>
     .api-page {
         max-width: 1500px;
+        animation: pageIn .45s ease;
+    }
+
+    @keyframes pageIn {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseLive {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(22,163,74,.25); }
+        50% { box-shadow: 0 0 0 6px rgba(22,163,74,.05); }
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    @keyframes shimmer {
+        0% { background-position: -200% 0; }
+        100% { background-position: 200% 0; }
     }
 
     .api-intro {
@@ -25,10 +44,15 @@
     .api-card {
         background: #fff;
         border: 1px solid #e9eef6;
-        border-radius: 17px;
+        border-radius: 18px;
         padding: 23px;
         box-shadow: 0 5px 22px rgba(25,45,75,.05);
         margin-bottom: 20px;
+        transition: box-shadow .25s, transform .25s;
+    }
+
+    .api-card:hover {
+        box-shadow: 0 9px 30px rgba(25,45,75,.08);
     }
 
     .api-card-title {
@@ -61,8 +85,15 @@
     .request-row .form-select,
     .request-row .form-control {
         min-height: 48px;
-        border-radius: 10px;
+        border-radius: 11px;
         font-weight: 600;
+    }
+
+    .request-row .form-control:focus,
+    .api-key-box input:focus,
+    .request-body textarea:focus {
+        border-color: #2864e8;
+        box-shadow: 0 0 0 4px rgba(40,100,232,.10);
     }
 
     .method-select {
@@ -71,38 +102,143 @@
     }
 
     .btn-send {
-        background: #2864e8;
+        background: linear-gradient(135deg, #2864e8, #174fc9);
         border: none;
         color: #fff;
         font-weight: 700;
-        border-radius: 10px;
+        border-radius: 11px;
+        transition: transform .2s, box-shadow .2s;
     }
 
     .btn-send:hover {
-        background: #174fc9;
         color: #fff;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(40,100,232,.25);
+    }
+
+    .btn-send:disabled {
+        opacity: .75;
+        cursor: not-allowed;
     }
 
     .quick-label {
         font-size: 12px;
-        font-weight: 700;
+        font-weight: 800;
         color: #8796aa;
-        margin: 20px 0 10px;
+        margin: 22px 0 10px;
+        letter-spacing: .4px;
+    }
+
+    .quick-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
     }
 
     .quick-btn {
         border: 1px solid #e0e9f8;
         background: #f5f8ff;
         color: #2458b8;
-        border-radius: 9px;
+        border-radius: 10px;
         padding: 10px 13px;
         font-size: 12px;
         font-weight: 700;
-        margin: 0 7px 7px 0;
+        transition: .2s;
     }
 
     .quick-btn:hover {
         background: #e8efff;
+        border-color: #b9cefa;
+        transform: translateY(-2px);
+    }
+
+    .quick-btn.danger-light {
+        color: #64748b;
+        background: #fff;
+    }
+
+    .api-key-box {
+        margin-top: 18px;
+        padding: 17px;
+        border: 1px solid #e0e9f8;
+        border-radius: 13px;
+        background: linear-gradient(135deg, #f8faff, #fff);
+    }
+
+    .api-key-box label {
+        font-weight: 800;
+        color: #17365e;
+    }
+
+    .api-key-box input {
+        min-height: 45px;
+        border-radius: 10px;
+    }
+
+    .request-body {
+        display: none;
+        margin-top: 18px;
+    }
+
+    .request-body.show {
+        display: block;
+        animation: pageIn .25s ease;
+    }
+
+    .request-body textarea {
+        min-height: 160px;
+        font-family: Consolas, monospace;
+        font-size: 12px;
+        border-radius: 10px;
+    }
+
+    .live-tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin-top: 18px;
+        padding: 15px;
+        background: #f8faff;
+        border: 1px solid #e5edfa;
+        border-radius: 13px;
+    }
+
+    .live-tools label {
+        font-weight: 700;
+        color: #17365e;
+        font-size: 12px;
+    }
+
+    .live-tools .form-select {
+        width: auto;
+        min-width: 100px;
+        border-radius: 9px;
+    }
+
+    .live-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .live-indicator.active {
+        color: #16834c;
+    }
+
+    .live-dot {
+        width: 9px;
+        height: 9px;
+        background: #94a3b8;
+        border-radius: 50%;
+    }
+
+    .live-indicator.active .live-dot {
+        background: #22c55e;
+        animation: pulseLive 1.8s infinite;
     }
 
     .response-top {
@@ -135,6 +271,11 @@
         color: #d13b3b;
     }
 
+    .response-status.loading {
+        background: #eaf1ff;
+        color: #2864e8;
+    }
+
     .response-info {
         color: #71819a;
         font-size: 12px;
@@ -156,6 +297,11 @@
         font-weight: 700;
         font-size: 12px;
         border-radius: 9px 9px 0 0;
+        transition: .2s;
+    }
+
+    .response-tab:hover {
+        background: #f3f6fc;
     }
 
     .response-tab.active {
@@ -166,7 +312,7 @@
     .response-code {
         background: #172337;
         color: #d8e5f5;
-        border-radius: 12px;
+        border-radius: 13px;
         padding: 20px;
         min-height: 220px;
         max-height: 520px;
@@ -176,10 +322,12 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
         font-family: Consolas, monospace;
+        animation: pageIn .3s ease;
     }
 
     .response-table-wrap {
         overflow-x: auto;
+        animation: pageIn .3s ease;
     }
 
     .response-table {
@@ -193,65 +341,95 @@
         border: 1px solid #e9eef6;
         padding: 10px;
         text-align: left;
+        vertical-align: top;
     }
 
     .response-table th {
         background: #f3f6fc;
         color: #52627a;
+        position: sticky;
+        top: 0;
+    }
+
+    .response-table tbody tr:hover {
+        background: #f8faff;
     }
 
     .empty-response {
         text-align: center;
         color: #8796aa;
         padding: 60px 15px;
+        animation: pageIn .3s ease;
     }
 
     .empty-response .empty-icon {
-        font-size: 35px;
+        font-size: 38px;
         margin-bottom: 12px;
     }
 
-    .request-body {
-        display: none;
-        margin-top: 18px;
-    }
-
-    .request-body.show {
-        display: block;
-    }
-
-    .request-body textarea {
-        min-height: 160px;
-        font-family: Consolas, monospace;
-        font-size: 12px;
-    }
-
-    .response-copy {
+    .response-copy,
+    .response-reset {
         border: 1px solid #dce4ef;
         background: #fff;
         color: #52627a;
-        border-radius: 8px;
-        padding: 7px 12px;
-        font-size: 12px;
-        font-weight: 600;
-    }
-
-    .api-key-box {
-        margin-top: 18px;
-        padding: 16px;
-        border: 1px solid #e0e9f8;
-        border-radius: 12px;
-        background: #f8faff;
-    }
-
-    .api-key-box label {
-        font-weight: 800;
-        color: #17365e;
-    }
-
-    .api-key-box input {
-        min-height: 45px;
         border-radius: 9px;
+        padding: 8px 13px;
+        font-size: 12px;
+        font-weight: 700;
+        transition: .2s;
+    }
+
+    .response-copy:hover,
+    .response-reset:hover {
+        background: #f5f8ff;
+        transform: translateY(-1px);
+    }
+
+    .response-reset {
+        color: #dc3545;
+        border-color: #f2dada;
+    }
+
+    .response-reset:hover {
+        background: #fff5f5;
+    }
+
+    .response-copy:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
+
+    .response-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .loading-spinner {
+        display: inline-block;
+        width: 15px;
+        height: 15px;
+        border: 2px solid rgba(40,100,232,.2);
+        border-top-color: #2864e8;
+        border-radius: 50%;
+        animation: spin .7s linear infinite;
+        vertical-align: middle;
+        margin-right: 7px;
+    }
+
+    .response-loading {
+        background: linear-gradient(
+            90deg,
+            #f3f6fc 25%,
+            #e6edf8 50%,
+            #f3f6fc 75%
+        );
+        background-size: 200% 100%;
+        animation: shimmer 1.5s infinite;
+        border-radius: 12px;
+        padding: 35px;
+        text-align: center;
+        color: #52627a;
     }
 
     @media(max-width: 700px) {
@@ -266,6 +444,10 @@
         .api-intro h2 {
             font-size: 21px;
         }
+
+        .live-tools {
+            align-items: flex-start;
+        }
     }
 </style>
 
@@ -273,7 +455,7 @@
 
     <div class="api-intro">
         <h2>🔌 <?= esc($heading ?? 'API Explorer') ?></h2>
-        <p><?= esc($pageDescription ?? 'Uji dan panggil endpoint API.') ?></p>
+        <p><?= esc($pageDescription ?? 'Uji dan panggil endpoint API secara langsung.') ?></p>
     </div>
 
     <!-- REQUEST CARD -->
@@ -290,37 +472,33 @@
 
             <?= csrf_field() ?>
 
-            <!-- METHOD DAN URL -->
             <div class="request-row">
 
-                <select
-                    name="method"
-                    id="method"
-                    class="form-select method-select">
+                <select name="method"
+                        id="method"
+                        class="form-select method-select">
 
-                   <option value="GET">GET</option>
-<option value="POST">POST</option>
-<option value="PUT">PUT</option>
-<option value="PATCH">PATCH</option>
-<option value="DELETE">DELETE</option>
-<option value="HEAD">HEAD</option>
-<option value="OPTIONS">OPTIONS</option>
+                    <option value="GET">GET</option>
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                    <option value="PATCH">PATCH</option>
+                    <option value="DELETE">DELETE</option>
+                    <option value="HEAD">HEAD</option>
+                    <option value="OPTIONS">OPTIONS</option>
 
                 </select>
 
-                <input
-                    type="url"
-                    name="url"
-                    id="endpointUrl"
-                    class="form-control"
-                    placeholder="Masukkan URL endpoint API..."
-                    value="<?= esc($defaultUrl ?? $group4Url) ?>"
-                    required>
+                <input type="url"
+                       name="url"
+                       id="endpointUrl"
+                       class="form-control"
+                       placeholder="Masukkan URL endpoint API..."
+                       value="<?= esc($defaultUrl ?? $group4Url) ?>"
+                       required>
 
-                <button
-                    type="submit"
-                    class="btn btn-send"
-                    id="sendButton">
+                <button type="submit"
+                        class="btn btn-send"
+                        id="sendButton">
 
                     <span id="sendText">➤ Send</span>
 
@@ -335,18 +513,17 @@
                     🔐 API Key Kelompok 4
                 </label>
 
-                <input
-                    type="password"
-                    name="api_key"
-                    id="api_key"
-                    class="form-control"
-                    placeholder="Masukkan API Key..."
-                    autocomplete="off">
+                <input type="password"
+                       name="api_key"
+                       id="api_key"
+                       class="form-control"
+                       placeholder="Masukkan API Key..."
+                       autocomplete="off">
 
                 <small class="text-muted d-block mt-2">
                     Kosongkan untuk akses publik terbatas.
                     API Key yang benar diperlukan untuk akses lengkap,
-                    POST, PUT,PATCH dan DELETE.
+                    POST, PUT, PATCH dan DELETE.
                 </small>
 
             </div>
@@ -358,11 +535,10 @@
                     Request Body (JSON)
                 </label>
 
-                <textarea
-                    name="body"
-                    id="bodyInput"
-                    class="form-control"
-                    placeholder='{
+                <textarea name="body"
+                          id="bodyInput"
+                          class="form-control"
+                          placeholder='{
     "kode_dosen": "D033",
     "nip": "123456789",
     "nama": "Nama Dosen"
@@ -377,37 +553,90 @@
         </form>
 
         <!-- ENDPOINT CEPAT -->
-        <div class="quick-label">
-            ENDPOINT CEPAT
-        </div>
+        <div class="quick-label">ENDPOINT CEPAT</div>
 
-        <button
-            type="button"
-            class="quick-btn"
-            data-url="<?= esc($group4Url) ?>">
+        <div class="quick-buttons">
 
-            👨‍🏫 GET Dosen - Kelompok 4
-
-        </button>
-
-        <?php if (!empty($group3Url)): ?>
-
-            <button
-                type="button"
-                class="quick-btn"
-                data-url="<?= esc($group3Url) ?>">
-
-                📚 GET Mata Kuliah - Kelompok 3
-
+            <button type="button"
+                    class="quick-btn"
+                    data-url="<?= esc($group4Url) ?>"
+                    data-key="keep">
+                👨‍🏫 GET Dosen - Kelompok 4
             </button>
 
-        <?php else: ?>
+            <button type="button"
+                    class="quick-btn"
+                    data-url="<?= esc($group4Url) ?>"
+                    data-key="clear">
+                🔓 GET Dosen - Tanpa API Key
+            </button>
 
-            <span class="text-muted small">
-                URL Kelompok 3 belum dikonfigurasi.
+            <button type="button"
+                    class="quick-btn"
+                    data-url="<?= esc($group4Url) ?>"
+                    data-key="keep"
+                    data-method="GET">
+                🔐 GET Dosen - Dengan API Key
+            </button>
+
+            <?php if (!empty($group3Url)): ?>
+                <button type="button"
+                        class="quick-btn"
+                        data-url="<?= esc($group3Url) ?>"
+                        data-key="clear">
+                    📚 GET Mata Kuliah - Kelompok 3
+                </button>
+            <?php endif; ?>
+
+            <button type="button"
+                    class="quick-btn"
+                    data-url="https://api.jsdwaltrpl.my.id/api/v1/jadwal"
+                    data-key="clear">
+                📅 GET Jadwal - Kelompok 2
+            </button>
+
+            <button type="button"
+                    class="quick-btn"
+                    data-url="https://api.jsdwaltrpl.my.id/api/v1/dosen"
+                    data-key="clear">
+                👥 GET Dosen - Kelompok 2
+            </button>
+
+        </div>
+
+        <!-- LIVE TOOLS -->
+        <div class="live-tools">
+
+            <div class="d-flex align-items-center gap-2">
+                <input type="checkbox"
+                       class="form-check-input"
+                       id="autoRefresh">
+
+                <label for="autoRefresh">
+                    Auto Refresh Live
+                </label>
+            </div>
+
+            <label for="refreshInterval">
+                Interval:
+            </label>
+
+            <select id="refreshInterval"
+                    class="form-select form-select-sm">
+
+                <option value="5">5 detik</option>
+                <option value="10" selected>10 detik</option>
+                <option value="30">30 detik</option>
+                <option value="60">60 detik</option>
+
+            </select>
+
+            <span class="live-indicator" id="liveIndicator">
+                <span class="live-dot"></span>
+                Live tidak aktif
             </span>
 
-        <?php endif; ?>
+        </div>
 
     </div>
 
@@ -423,17 +652,18 @@
 
             <div class="response-meta">
 
-                <span
-                    class="response-status"
-                    id="responseStatus">
+                <span class="response-status"
+                      id="responseStatus">
                     Belum ada request
                 </span>
 
-                <span class="response-info" id="responseDuration">
+                <span class="response-info"
+                      id="responseDuration">
                     Waktu: -
                 </span>
 
-                <span class="response-info" id="responseSize">
+                <span class="response-info"
+                      id="responseSize">
                     Ukuran: -
                 </span>
 
@@ -441,27 +671,23 @@
 
         </div>
 
-        <!-- TAB RESPONSE -->
         <div class="response-tabs">
 
-            <button
-                type="button"
-                class="response-tab active"
-                data-tab="json">
+            <button type="button"
+                    class="response-tab active"
+                    data-tab="json">
                 JSON
             </button>
 
-            <button
-                type="button"
-                class="response-tab"
-                data-tab="table">
+            <button type="button"
+                    class="response-tab"
+                    data-tab="table">
                 Tabel
             </button>
 
-            <button
-                type="button"
-                class="response-tab"
-                data-tab="raw">
+            <button type="button"
+                    class="response-tab"
+                    data-tab="raw">
                 Raw
             </button>
 
@@ -481,13 +707,22 @@
 
         <div class="d-flex justify-content-end mt-3">
 
-            <button
-                type="button"
-                class="response-copy"
-                id="copyResponse"
-                disabled>
-                📋 Salin Response
-            </button>
+            <div class="response-actions">
+
+                <button type="button"
+                        class="response-reset"
+                        id="resetResponse">
+                    🗑️ Reset Response
+                </button>
+
+                <button type="button"
+                        class="response-copy"
+                        id="copyResponse"
+                        disabled>
+                    📋 Salin Response
+                </button>
+
+            </div>
 
         </div>
 
@@ -496,8 +731,8 @@
 </div>
 
 <script>
-
 document.addEventListener('DOMContentLoaded', function () {
+
     const form = document.getElementById('apiRequestForm');
     const method = document.getElementById('method');
     const urlInput = document.getElementById('endpointUrl');
@@ -513,35 +748,54 @@ document.addEventListener('DOMContentLoaded', function () {
     const responseSize = document.getElementById('responseSize');
     const responseContent = document.getElementById('responseContent');
     const copyButton = document.getElementById('copyResponse');
+    const resetButton = document.getElementById('resetResponse');
+
+    const autoRefresh = document.getElementById('autoRefresh');
+    const refreshInterval = document.getElementById('refreshInterval');
+    const liveIndicator = document.getElementById('liveIndicator');
 
     let currentResponse = '';
     let parsedResponse = null;
     let currentTab = 'json';
+    let refreshTimer = null;
+    let requestInProgress = false;
 
-    // Tampilkan body hanya untuk POST dan PUT
+    // BODY VISIBILITY
     function updateBodyVisibility() {
-       requestBody.classList.toggle(
-    'show',
-    ['POST', 'PUT', 'PATCH'].includes(method.value)
-);
+        requestBody.classList.toggle(
+            'show',
+            ['POST', 'PUT', 'PATCH'].includes(method.value)
+        );
     }
 
     method.addEventListener('change', updateBodyVisibility);
     updateBodyVisibility();
 
-    // Endpoint cepat
+    // ENDPOINT QUICK BUTTON
     document.querySelectorAll('.quick-btn').forEach(button => {
         button.addEventListener('click', function () {
+
             urlInput.value = this.dataset.url;
-            method.value = 'GET';
+            method.value = this.dataset.method || 'GET';
             bodyInput.value = '';
+
+            if (this.dataset.key === 'clear') {
+                apiKeyInput.value = '';
+            }
+
             updateBodyVisibility();
+            resetResponseView();
+
+            urlInput.focus();
         });
     });
 
+    // JSON RENDER
     function renderJson(data) {
+
         const pre = document.createElement('pre');
         pre.className = 'response-code';
+
         pre.textContent = typeof data === 'string'
             ? data
             : JSON.stringify(data, null, 4);
@@ -549,14 +803,19 @@ document.addEventListener('DOMContentLoaded', function () {
         responseContent.replaceChildren(pre);
     }
 
+    // RAW RENDER
     function renderRaw() {
+
         const pre = document.createElement('pre');
         pre.className = 'response-code';
         pre.textContent = currentResponse;
+
         responseContent.replaceChildren(pre);
     }
 
+    // TABLE RENDER
     function renderTable(data) {
+
         let rows = [];
 
         if (Array.isArray(data)) {
@@ -568,8 +827,14 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (!rows.length || typeof rows[0] !== 'object') {
-            responseContent.textContent =
-                'Data tidak tersedia dalam format tabel.';
+
+            responseContent.innerHTML = `
+                <div class="empty-response">
+                    <div class="empty-icon">📊</div>
+                    Data tidak tersedia dalam format tabel.
+                </div>
+            `;
+
             return;
         }
 
@@ -587,8 +852,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const headerRow = document.createElement('tr');
 
         columns.forEach(column => {
+
             const th = document.createElement('th');
             th.textContent = column;
+
             headerRow.appendChild(th);
         });
 
@@ -598,9 +865,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const tbody = document.createElement('tbody');
 
         rows.forEach(row => {
+
             const tr = document.createElement('tr');
 
             columns.forEach(column => {
+
                 const td = document.createElement('td');
                 const value = row[column];
 
@@ -617,10 +886,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
         table.appendChild(tbody);
         wrapper.appendChild(table);
+
         responseContent.replaceChildren(wrapper);
     }
 
+    // RENDER TAB
     function renderCurrentTab() {
+
         if (currentTab === 'raw') {
             renderRaw();
         } else if (currentTab === 'table') {
@@ -630,9 +902,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // Tab JSON, Tabel, Raw
+    // TAB BUTTONS
     document.querySelectorAll('.response-tab').forEach(tab => {
+
         tab.addEventListener('click', function () {
+
             document.querySelectorAll('.response-tab').forEach(item => {
                 item.classList.remove('active');
             });
@@ -646,9 +920,52 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    // Kirim request
-    form.addEventListener('submit', async function (event) {
-        event.preventDefault();
+    // RESET RESPONSE
+    function resetResponseView() {
+
+        currentResponse = '';
+        parsedResponse = null;
+
+        responseStatus.textContent = 'Belum ada request';
+        responseStatus.className = 'response-status';
+
+        responseDuration.textContent = 'Waktu: -';
+        responseSize.textContent = 'Ukuran: -';
+
+        responseContent.innerHTML = `
+            <div class="empty-response">
+                <div class="empty-icon">📡</div>
+                <strong>Response dibersihkan</strong>
+                <p class="small mb-0">
+                    Silakan lakukan request API kembali.
+                </p>
+            </div>
+        `;
+
+        copyButton.disabled = true;
+    }
+
+    resetButton.addEventListener('click', resetResponseView);
+
+    // SET RESPONSE
+    function setResponse(text) {
+
+        currentResponse = text;
+
+        try {
+            parsedResponse = JSON.parse(text);
+        } catch (error) {
+            parsedResponse = text;
+        }
+
+        renderCurrentTab();
+        copyButton.disabled = text === '';
+    }
+
+    // REQUEST FUNCTION
+    async function sendRequest(isAuto = false) {
+
+        if (requestInProgress) return;
 
         const url = urlInput.value.trim();
         const selectedMethod = method.value;
@@ -656,24 +973,26 @@ document.addEventListener('DOMContentLoaded', function () {
         const apiKey = apiKeyInput.value.trim();
 
         if (!url) {
-            alert('Masukkan URL endpoint terlebih dahulu.');
+            if (!isAuto) alert('Masukkan URL endpoint terlebih dahulu.');
+            return;
+        }
+
+        if (isAuto && !['GET', 'HEAD'].includes(selectedMethod)) {
+            stopAutoRefresh();
+            alert('Auto Refresh hanya dapat digunakan untuk GET dan HEAD.');
             return;
         }
 
         if (![
-    'GET',
-    'POST',
-    'PUT',
-    'PATCH',
-    'DELETE',
-    'HEAD',
-    'OPTIONS'
-].includes(selectedMethod)) {
-    alert('Metode HTTP tidak valid.');
-    return;
-}
+            'GET', 'POST', 'PUT', 'PATCH',
+            'DELETE', 'HEAD', 'OPTIONS'
+        ].includes(selectedMethod)) {
+            alert('Metode HTTP tidak valid.');
+            return;
+        }
 
-     if (['POST', 'PUT', 'PATCH'].includes(selectedMethod) && body) {
+        if (['POST', 'PUT', 'PATCH'].includes(selectedMethod) && body) {
+
             try {
                 JSON.parse(body);
             } catch (error) {
@@ -682,16 +1001,18 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
+        requestInProgress = true;
         sendButton.disabled = true;
-        sendText.textContent = 'Mengirim...';
 
-        responseStatus.textContent = 'Loading...';
-        responseStatus.className = 'response-status';
+        sendText.innerHTML = '<span class="loading-spinner"></span>Loading';
+
+        responseStatus.textContent = 'Request berlangsung';
+        responseStatus.className = 'response-status loading';
 
         responseContent.innerHTML = `
-            <div class="empty-response">
-                <div class="empty-icon">⏳</div>
-                Sedang memanggil endpoint API...
+            <div class="response-loading">
+                <span class="loading-spinner"></span>
+                Sedang mengambil data API...
             </div>
         `;
 
@@ -700,13 +1021,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const start = performance.now();
 
         try {
+
             const targetUrl = new URL(url, window.location.href);
             let response;
             let responseText;
 
-            // API Kelompok 4 pada domain yang sama:
-            // panggil langsung tanpa cURL server-ke-server.
+            // API SAME ORIGIN
             if (targetUrl.origin === window.location.origin) {
+
                 const headers = {
                     'Accept': 'application/json'
                 };
@@ -722,18 +1044,20 @@ document.addEventListener('DOMContentLoaded', function () {
                 };
 
                 if (['POST', 'PUT', 'PATCH'].includes(selectedMethod)) {
-    headers['Content-Type'] = 'application/json';
 
-    if (body !== '') {
-        options.body = body;
-    }
-}
+                    headers['Content-Type'] = 'application/json';
+
+                    if (body !== '') {
+                        options.body = body;
+                    }
+                }
 
                 response = await fetch(targetUrl.href, options);
                 responseText = await response.text();
 
             } else {
-                // API eksternal tetap melalui controller proxy.
+
+                // EXTERNAL API VIA SERVER PROXY
                 const formData = new FormData(form);
 
                 response = await fetch(form.action, {
@@ -748,6 +1072,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const proxyResult = await response.json();
 
                 responseText = proxyResult.body ?? '';
+
                 const duration = Math.round(performance.now() - start);
 
                 responseStatus.textContent =
@@ -764,28 +1089,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 responseSize.textContent =
                     `Ukuran: ${proxyResult.size ?? responseText.length} bytes`;
 
-                currentResponse = responseText;
+                setResponse(responseText);
 
-                try {
-                    parsedResponse = JSON.parse(responseText);
-                } catch (error) {
-                    parsedResponse = responseText;
-                }
-
-                renderCurrentTab();
-                copyButton.disabled = responseText === '';
                 return;
             }
 
             const duration = Math.round(performance.now() - start);
-
-            currentResponse = responseText;
-
-            try {
-                parsedResponse = JSON.parse(responseText);
-            } catch (error) {
-                parsedResponse = responseText;
-            }
 
             responseStatus.textContent =
                 `${response.status} ${response.statusText}`;
@@ -796,34 +1105,65 @@ document.addEventListener('DOMContentLoaded', function () {
                     : 'response-status error';
 
             responseDuration.textContent = `Waktu: ${duration} ms`;
+
             responseSize.textContent =
                 `Ukuran: ${new Blob([responseText]).size} bytes`;
 
-            renderCurrentTab();
-            copyButton.disabled = responseText === '';
+            setResponse(responseText);
 
         } catch (error) {
+
             currentResponse = error.message;
             parsedResponse = error.message;
 
             responseStatus.textContent = 'Connection Error';
             responseStatus.className = 'response-status error';
 
-            responseContent.textContent =
-                'Request gagal: ' + error.message;
+            responseDuration.textContent = 'Waktu: -';
+            responseSize.textContent = 'Ukuran: -';
+
+            responseContent.innerHTML = `
+                <div class="empty-response">
+                    <div class="empty-icon">⚠️</div>
+                    <strong>Request gagal</strong>
+                    <p>${escapeHtml(error.message)}</p>
+                </div>
+            `;
 
         } finally {
+
+            requestInProgress = false;
             sendButton.disabled = false;
             sendText.textContent = '➤ Send';
         }
+    }
+
+    // ESCAPE ERROR MESSAGE
+    function escapeHtml(text) {
+
+        const div = document.createElement('div');
+        div.textContent = text;
+
+        return div.innerHTML;
+    }
+
+    // FORM SUBMIT
+    form.addEventListener('submit', async function (event) {
+
+        event.preventDefault();
+
+        await sendRequest(false);
     });
 
-    // Salin response
+    // COPY RESPONSE
     copyButton.addEventListener('click', async function () {
+
         if (!currentResponse) return;
 
         try {
+
             await navigator.clipboard.writeText(currentResponse);
+
             copyButton.textContent = '✓ Tersalin';
 
             setTimeout(() => {
@@ -831,11 +1171,80 @@ document.addEventListener('DOMContentLoaded', function () {
             }, 1500);
 
         } catch (error) {
+
             alert('Tidak dapat menyalin response.');
         }
     });
-});
 
+    // AUTO REFRESH
+    function stopAutoRefresh() {
+
+        if (refreshTimer) {
+            clearInterval(refreshTimer);
+            refreshTimer = null;
+        }
+
+        liveIndicator.classList.remove('active');
+        liveIndicator.innerHTML = `
+            <span class="live-dot"></span>
+            Live tidak aktif
+        `;
+    }
+
+    function startAutoRefresh() {
+
+        stopAutoRefresh();
+
+        if (!['GET', 'HEAD'].includes(method.value)) {
+
+            autoRefresh.checked = false;
+
+            alert('Auto Refresh hanya tersedia untuk GET dan HEAD.');
+
+            return;
+        }
+
+        const seconds = parseInt(refreshInterval.value, 10);
+
+        liveIndicator.classList.add('active');
+
+        liveIndicator.innerHTML = `
+            <span class="live-dot"></span>
+            Live aktif · ${seconds} detik
+        `;
+
+        sendRequest(true);
+
+        refreshTimer = setInterval(() => {
+            sendRequest(true);
+        }, seconds * 1000);
+    }
+
+    autoRefresh.addEventListener('change', function () {
+
+        if (this.checked) {
+            startAutoRefresh();
+        } else {
+            stopAutoRefresh();
+        }
+    });
+
+    refreshInterval.addEventListener('change', function () {
+
+        if (autoRefresh.checked) {
+            startAutoRefresh();
+        }
+    });
+
+    method.addEventListener('change', function () {
+
+        if (autoRefresh.checked && !['GET', 'HEAD'].includes(method.value)) {
+            autoRefresh.checked = false;
+            stopAutoRefresh();
+        }
+    });
+
+});
 </script>
 
 <?= $this->endSection() ?>
