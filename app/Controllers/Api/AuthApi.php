@@ -2,199 +2,114 @@
 
 namespace App\Controllers\Api;
 
-use CodeIgniter\Controller;
+use App\Controllers\BaseController;
+use CodeIgniter\HTTP\ResponseInterface;
 
-class AuthApi extends Controller
+class AuthApi extends BaseController
 {
-    protected $db;
-
-    public function __construct()
-    {
-        $this->db = \Config\Database::connect();
-    }
-
-    /**
-     * LOGIN API ADMIN
-     */
     public function login()
     {
-        // =========================================
-        // 1. AMBIL DATA POST FORM
-        // =========================================
-        $data = $this->request->getPost();
+        // 1. Ambil data dari form POST
+        $data = $this->request->getPost() ?? [];
 
-        // =========================================
-        // 2. FALLBACK: BACA JSON
-        // =========================================
+        // 2. Jika kosong, coba baca JSON
         if (empty($data)) {
-            $data = $this->request->getJSON(true) ?? [];
-        }
+            $json = $this->request->getJSON(true);
 
-        // =========================================
-        // 3. FALLBACK: BACA RAW BODY FORM
-        // =========================================
-        if (empty($data)) {
-            $rawBody = $this->request->getBody();
-
-            if (!empty($rawBody)) {
-                parse_str($rawBody, $data);
+            if (is_array($json)) {
+                $data = $json;
             }
         }
 
-        // Pastikan data berbentuk array
-        if (!is_array($data)) {
-            $data = [];
+        // 3. Jika masih kosong, baca raw body
+        if (empty($data)) {
+            $body = $this->request->getBody();
+
+            if (!empty($body)) {
+                parse_str($body, $parsedData);
+
+                if (is_array($parsedData)) {
+                    $data = $parsedData;
+                }
+            }
         }
 
-        // =========================================
-        // 4. AMBIL USERNAME/EMAIL DAN PASSWORD
-        // =========================================
+        // 4. DIAGNOSIS SEMENTARA
+        // Tidak menampilkan nilai password maupun token.
+        return $this->response->setJSON([
+            'debug_content_type' => $this->request->getHeaderLine('Content-Type'),
+            'debug_post_keys' => array_keys($this->request->getPost() ?? []),
+            'debug_json_keys' => array_keys($this->request->getJSON(true) ?? []),
+            'debug_body_length' => strlen($this->request->getBody()),
+            'debug_data_keys' => array_keys(is_array($data) ? $data : [])
+        ])->setStatusCode(200);
+
+        /*
+         * LOGIN NORMAL AKAN DILANJUTKAN SETELAH DIAGNOSIS.
+         * Bagian di bawah ini sengaja belum dijalankan sementara.
+         */
+
         $identifier = trim((string) ($data['username'] ?? $data['email'] ?? ''));
-        $password   = (string) ($data['password'] ?? '');
+        $password = (string) ($data['password'] ?? '');
 
-        // =========================================
-        // 5. VALIDASI INPUT
-        // =========================================
         if ($identifier === '' || $password === '') {
-            return $this->response
-                ->setStatusCode(400)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Username/email dan password wajib diisi.'
-                ]);
+            return $this->response->setJSON([
+                'status'  => false,
+                'message' => 'Username/email dan password wajib diisi.'
+            ])->setStatusCode(400);
         }
 
-        // =========================================
-        // 6. CARI ADMIN BERDASARKAN USERNAME/EMAIL
-        // =========================================
-        try {
-            $admin = $this->db->table('admin')
-                ->groupStart()
-                    ->where('username', $identifier)
-                    ->orWhere('email', $identifier)
-                ->groupEnd()
-                ->get()
-                ->getRowArray();
-        } catch (\Throwable $e) {
-            log_message('error', 'Kesalahan query login API: ' . $e->getMessage());
+        $db = \Config\Database::connect();
 
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Terjadi kesalahan pada server.'
-                ]);
+        $admin = $db->table('admin')
+            ->groupStart()
+                ->where('username', $identifier)
+                ->orWhere('email', $identifier)
+            ->groupEnd()
+            ->get()
+            ->getRowArray();
+
+        if (!$admin || !password_verify($password, $admin['password'])) {
+            return $this->response->setJSON([
+                'status'  => false,
+                'message' => 'Username/email atau password salah.'
+            ])->setStatusCode(401);
         }
 
-        // =========================================
-        // 7. VALIDASI AKUN DAN PASSWORD
-        // =========================================
-        if (
-            !$admin ||
-            !isset($admin['is_active']) ||
-            !$admin['is_active'] ||
-            !isset($admin['password']) ||
-            !password_verify($password, $admin['password'])
-        ) {
-            return $this->response
-                ->setStatusCode(401)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Username/email atau password tidak sesuai.'
-                ]);
-        }
-
-        // =========================================
-        // 8. GENERATE TOKEN ACAK
-        // =========================================
-        try {
-            $token = bin2hex(random_bytes(32));
-        } catch (\Throwable $e) {
-            log_message('error', 'Gagal menghasilkan token API: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Gagal menghasilkan token autentikasi.'
-                ]);
-        }
-
-        // =========================================
-        // 9. HASH TOKEN
-        // =========================================
+        // Generate token
+        $token = bin2hex(random_bytes(32));
         $tokenHash = hash('sha256', $token);
 
-        // =========================================
-        // 10. MASA BERLAKU TOKEN 24 JAM
-        // =========================================
-        $expiresAt = date('Y-m-d H:i:s', time() + (24 * 60 * 60));
+        $expiresAt = date('Y-m-d H:i:s', time() + 86400);
 
-        // =========================================
-        // 11. SIMPAN TOKEN KE DATABASE
-        // =========================================
-        try {
-            $saved = $this->db->table('api_tokens')->insert([
+        $db->table('api_tokens')->insert([
+            'id_admin'   => $admin['id_admin'],
+            'token_hash' => $tokenHash,
+            'token_name' => 'API Login',
+            'expires_at' => $expiresAt
+        ]);
+
+        return $this->response->setJSON([
+            'status'     => true,
+            'message'    => 'Login berhasil.',
+            'token'      => $token,
+            'token_type'  => 'Bearer',
+            'expires_at'  => $expiresAt,
+            'user'       => [
                 'id_admin'   => $admin['id_admin'],
-                'token_hash' => $tokenHash,
-                'token_name' => 'API Login',
-                'expires_at' => $expiresAt
-            ]);
-        } catch (\Throwable $e) {
-            log_message('error', 'Gagal menyimpan token API: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Gagal menyimpan token autentikasi.'
-                ]);
-        }
-
-        // =========================================
-        // 12. VALIDASI PENYIMPANAN TOKEN
-        // =========================================
-        if (!$saved) {
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Gagal membuat token autentikasi.'
-                ]);
-        }
-
-        // =========================================
-        // 13. LOGIN BERHASIL
-        // =========================================
-        return $this->response
-            ->setStatusCode(200)
-            ->setJSON([
-                'status'     => true,
-                'message'    => 'Login API berhasil.',
-                'token'      => $token,
-                'token_type' => 'Bearer',
-                'expires_at' => $expiresAt,
-                'user'       => [
-                    'id_admin'   => $admin['id_admin'],
-                    'nama_admin' => $admin['nama_admin'],
-                    'username'   => $admin['username'],
-                    'email'      => $admin['email'],
-                    'role'       => $admin['role']
-                ]
-            ]);
+                'nama_admin' => $admin['nama_admin'],
+                'username'   => $admin['username'],
+                'email'      => $admin['email'],
+                'role'       => $admin['role']
+            ]
+        ])->setStatusCode(200);
     }
 
-    /**
-     * VERIFIKASI TOKEN
-     * Dilindungi filter apiToken
-     */
     public function verify()
     {
-        return $this->response
-            ->setStatusCode(200)
-            ->setJSON([
-                'status'  => true,
-                'message' => 'Token valid. Anda berhasil mengakses API yang dilindungi.'
-            ]);
+        return $this->response->setJSON([
+            'status'  => true,
+            'message' => 'Token valid.'
+        ])->setStatusCode(200);
     }
 }
