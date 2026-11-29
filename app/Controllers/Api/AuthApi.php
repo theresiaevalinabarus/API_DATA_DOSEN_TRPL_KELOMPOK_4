@@ -100,4 +100,11 @@ class AuthApi extends Controller
                 ]
             ]);
     }
+    public function verify()
+{
+    return $this->response->setJSON([
+        'status'  => true,
+        'message' => 'Token valid. Anda berhasil mengakses API yang dilindungi.'
+    ]);
+}
 }

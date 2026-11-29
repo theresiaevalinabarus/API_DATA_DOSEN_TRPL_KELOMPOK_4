@@ -120,7 +120,9 @@ $routes->group('api', [
     // =================================
 
     $routes->post('auth/login', 'AuthApi::login');
-
+$routes->get('auth/verify', 'AuthApi::verify', [
+    'filter' => 'apiToken:admin'
+]);
     
 // CORS Preflight
 $routes->options('dosen', static function () {

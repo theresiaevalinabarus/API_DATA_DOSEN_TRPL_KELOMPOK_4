@@ -33,6 +33,7 @@ class Filters extends BaseFilters
         'secureheaders' => SecureHeaders::class,
         'cors'          => Cors::class,
         'apiKey' => ApiKeyFilter::class,
+        'apiToken'       => \App\Filters\ApiTokenFilter::class,
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
