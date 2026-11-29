@@ -115,6 +115,13 @@ $routes->get('direktori-dosen', 'DosenWeb::publik');
 $routes->group('api', [
     'namespace' => 'App\Controllers\Api'
 ], function ($routes) {
+        // =================================
+    // API AUTHENTICATION
+    // =================================
+
+    $routes->post('auth/login', 'AuthApi::login');
+
+    
 // CORS Preflight
 $routes->options('dosen', static function () {
     return service('response')->setStatusCode(204);
