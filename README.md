@@ -1,69 +1,70 @@
 # API DATA DOSEN TRPL KELOMPOK 4
 
-## 📌 Deskripsi Proyek
+## Deskripsi Proyek
 
-API Data Dosen TRPL Kelompok 4 merupakan aplikasi backend berbasis REST API yang dikembangkan untuk mengelola data dosen pada Program Studi Teknologi Rekayasa Perangkat Lunak (TRPL), Politeknik Negeri Medan.
+API Data Dosen TRPL Kelompok 4 merupakan sistem backend berbasis REST API yang dikembangkan untuk mengelola data dosen pada Program Studi Teknologi Rekayasa Perangkat Lunak (TRPL), Politeknik Negeri Medan.
 
 Proyek ini dibuat untuk memenuhi tugas akhir mata kuliah **Manajemen Database Client Server (PLMKB502)**.
 
-Sistem dirancang menggunakan arsitektur Client-Server dengan menghubungkan dua aplikasi client, yaitu Web Admin dan aplikasi Mobile berbasis Flutter, melalui satu REST API. Seluruh data dikelola secara terpusat menggunakan database PostgreSQL pada Supabase.
+Sistem menghubungkan dua aplikasi client, yaitu Web Admin dan aplikasi Mobile berbasis Flutter, melalui layanan REST API yang dikembangkan menggunakan CodeIgniter 4.
 
-Dengan arsitektur ini, perubahan data yang dilakukan melalui Web Admin dapat diakses melalui aplikasi Flutter, begitu juga sebaliknya.
+Database menggunakan PostgreSQL yang dikelola melalui Supabase sebagai database server online. Dengan demikian, kedua aplikasi dapat mengakses sumber data yang sama melalui backend API.
 
-## 🎯 Tujuan Proyek
+## Tujuan Proyek
 
-1. Membangun layanan REST API untuk pengelolaan data dosen.
-2. Mengintegrasikan aplikasi Web Admin dan Flutter melalui satu API.
+1. Membangun REST API untuk pengelolaan data dosen.
+2. Mengintegrasikan Web Admin dan aplikasi Flutter.
 3. Mengimplementasikan database server PostgreSQL secara online.
 4. Menerapkan operasi CRUD (Create, Read, Update, Delete).
 5. Menjaga konsistensi data antara kedua aplikasi client.
 
-## 🛠️ Teknologi yang Digunakan
+## Teknologi yang Digunakan
 
 | Teknologi | Keterangan |
 |---|---|
 | PHP | Bahasa pemrograman backend |
-| CodeIgniter 4 | Framework REST API |
-| PostgreSQL | Sistem manajemen basis data |
-| Supabase | Database online |
+| CodeIgniter 4 | Framework backend |
+| PostgreSQL | Database Management System |
+| Supabase | Platform database online |
 | Hostless | Hosting backend API |
 | Flutter | Aplikasi mobile client |
 | Web Admin | Aplikasi web client |
-| Git & GitHub | Version control dan penyimpanan source code |
+| Composer | Dependency manager PHP |
+| Git & GitHub | Version control dan repository |
 
-## 🏗️ Arsitektur Sistem
+## Arsitektur Sistem
 
-Proyek ini menggunakan arsitektur Client-Server yang terdiri dari dua aplikasi client, satu backend REST API, dan satu database server.
+Proyek ini menggunakan arsitektur Client-Server dengan REST API sebagai penghubung antara dua aplikasi client dan satu database server.
 
 ### Alur Sistem
 
 ```text
-       WEB ADMIN             FLUTTER
-           |                    |
-           |                    |
-           +---------+----------+
-                     |
-                     v
-              REST API SERVER
-             CODEIGNITER 4
-                 HOSTLESS
-                     |
-                     |
-                     v
+       WEB ADMIN              FLUTTER
+           |                     |
+           |                     |
+           +----------+----------+
+                      |
+                      v
+             REST API SERVER
+               CODEIGNITER 4
+                  HOSTLESS
+                      |
+                      |
+                      v
               DATABASE SERVER
-                SUPABASE
-               POSTGRESQL
+                 SUPABASE
+                POSTGRESQL
 ```
 
-**Penjelasan:**
+### Penjelasan Arsitektur
 
 1. Web Admin mengirimkan request melalui REST API.
 2. Aplikasi Flutter mengirimkan request melalui REST API yang sama.
 3. Backend CodeIgniter 4 menerima dan memproses request.
-4. Backend berkomunikasi dengan database PostgreSQL pada Supabase.
-5. Data yang tersimpan dapat diakses oleh kedua aplikasi client melalui API.
+4. Backend mengakses database PostgreSQL pada Supabase.
+5. Data yang tersimpan dapat diakses oleh kedua aplikasi melalui REST API.
 
-## 🌐 URL API
+## URL API
 
 **Base URL:**
 
@@ -77,61 +78,104 @@ https://api-data-dosen-trpl-kelompok-4.hostless.app
 https://api-data-dosen-trpl-kelompok-4.hostless.app/api/dosen
 ```
 
-## ⚙️ Fitur Utama
+## Fitur Sistem
 
-- Menampilkan data dosen (Read).
-- Menambahkan data dosen (Create).
-- Mengubah data dosen (Update).
-- Menghapus data dosen (Delete).
+### Pengelolaan Data Dosen
+
+- Menampilkan data dosen.
+- Menambahkan data dosen.
+- Mengubah data dosen.
+- Menghapus data dosen.
 - Pencarian data dosen.
 - Filter data dosen.
-- Integrasi data antara Web Admin dan aplikasi Flutter.
-- Pengelolaan data melalui database PostgreSQL secara online.
 
-## 🗄️ Database Server
+### Autentikasi dan Keamanan
 
-Database proyek menggunakan **PostgreSQL** yang dikelola melalui **Supabase** sebagai database server online.
+- Autentikasi pengguna.
+- Pengelolaan token API.
+- Filter autentikasi.
+- API Key Filter.
+- Rate Limiting.
 
-Database berfungsi sebagai pusat penyimpanan data yang digunakan bersama oleh Web Admin dan aplikasi Flutter melalui REST API.
+### Integrasi API
 
-Dengan penggunaan satu database server, perubahan data pada satu aplikasi dapat diakses oleh aplikasi lainnya melalui API.
+- Integrasi data melalui REST API.
+- Komunikasi dengan layanan API jadwal.
+- Komunikasi dengan layanan API mata kuliah.
+- Penggunaan database online PostgreSQL.
 
-## 📂 Struktur Repository
+## Struktur Repository
 
-Struktur utama repository backend:
+Struktur utama backend CodeIgniter 4:
 
 ```text
-API_DATA_DOSEN_TRPL_KELOMPOK_4/
+backend/
 │
 ├── app/
 │   ├── Config/
+│   │   └── Konfigurasi aplikasi dan database
+│   │
 │   ├── Controllers/
-│   ├── Models/
+│   │   ├── Api/
+│   │   │   ├── AuthApi.php
+│   │   │   ├── Dosen.php
+│   │   │   └── IntegrasiApi.php
+│   │   │
+│   │   ├── Auth.php
+│   │   ├── Dashboard.php
+│   │   ├── DosenWeb.php
+│   │   ├── Home.php
+│   │   └── Integrasi.php
+│   │
 │   ├── Database/
+│   │   ├── Migrations/
+│   │   └── Seeds/
+│   │
+│   ├── Filters/
+│   │   ├── ApiKeyFilter.php
+│   │   ├── ApiTokenFilter.php
+│   │   ├── AuthFilter.php
+│   │   └── RateLimitFilter.php
+│   │
+│   ├── Libraries/
+│   │   ├── JadwalApiClient.php
+│   │   └── MatkulApiClient.php
+│   │
+│   ├── Models/
+│   │   └── DosenModel.php
+│   │
 │   └── Views/
+│       ├── auth/
+│       ├── dosen/
+│       ├── integrasi/
+│       ├── layouts/
+│       └── Dashboard.php
 │
 ├── public/
 ├── tests/
 ├── writable/
-│
 ├── .dockerignore
 ├── .gitignore
 ├── Dockerfile
 ├── composer.json
 ├── composer.lock
-├── env
 ├── LICENSE
-├── phpunit.dist.xml
 ├── preload.php
 ├── spark
 └── README.md
 ```
 
-## 🚀 Instalasi dan Konfigurasi
+## Database Server
+
+Database menggunakan PostgreSQL yang dikelola melalui Supabase.
+
+Supabase berfungsi sebagai database server online yang menyimpan data proyek. Web Admin dan aplikasi Flutter menggunakan sumber data yang sama melalui REST API.
+
+## Instalasi dan Konfigurasi
 
 ### 1. Persyaratan Sistem
 
-Pastikan perangkat sudah memiliki:
+Pastikan perangkat telah memiliki:
 
 - PHP sesuai versi yang didukung proyek.
 - Composer.
@@ -139,8 +183,6 @@ Pastikan perangkat sudah memiliki:
 - Koneksi internet.
 
 ### 2. Clone Repository
-
-Jalankan perintah berikut pada terminal:
 
 ```bash
 git clone https://github.com/theresiaevelinabarus/API_DATA_DOSEN_TRPL_KELOMPOK_4.git
@@ -162,77 +204,76 @@ composer install
 
 Salin file `env` menjadi `.env`.
 
-Kemudian sesuaikan konfigurasi aplikasi dan koneksi database PostgreSQL Supabase pada file `.env`.
+Sesuaikan konfigurasi aplikasi dan koneksi database PostgreSQL Supabase pada file `.env`.
 
-Pastikan informasi koneksi database menggunakan kredensial yang valid.
+Pastikan konfigurasi database dan environment aplikasi sudah benar.
 
-**Catatan keamanan:** Jangan mengunggah file `.env`, password database, API key, access token, atau informasi rahasia lainnya ke repository publik.
+**Catatan keamanan:** Jangan mengunggah file `.env` yang berisi password database, API key, token, atau informasi rahasia lainnya ke GitHub.
 
-### 6. Jalankan Aplikasi Secara Lokal
+### 6. Menjalankan Aplikasi
+
+Jalankan perintah berikut:
 
 ```bash
 php spark serve
 ```
 
-Secara default, aplikasi lokal dapat diakses melalui:
+Secara default aplikasi lokal dapat diakses melalui:
 
 ```text
 http://localhost:8080
 ```
 
-## 🧪 Pengujian API
+## Pengujian API
 
-Endpoint API dapat diuji menggunakan Postman atau aplikasi pengujian API lainnya.
+Pengujian endpoint API dapat dilakukan menggunakan Postman atau Swagger.
 
-Endpoint utama data dosen:
+Endpoint utama:
 
 ```text
-GET    /api/dosen
-POST   /api/dosen
-PUT    /api/dosen/{id}
-DELETE /api/dosen/{id}
+https://api-data-dosen-trpl-kelompok-4.hostless.app/api/dosen
 ```
 
-Catatan: Metode dan parameter endpoint perlu disesuaikan dengan konfigurasi Routes dan Controller yang sebenarnya pada repository.
+Dokumentasi API: [Tambahkan link Postman atau Swagger]
 
-## 🔗 Integrasi Aplikasi Client
+## Integrasi Aplikasi Client
 
-Sistem ini memiliki dua aplikasi client:
+Proyek memiliki dua aplikasi client:
 
 **1. Web Admin**
 
-Digunakan untuk mengelola data dosen melalui antarmuka berbasis web.
+Aplikasi berbasis web yang digunakan untuk mengelola data dosen melalui antarmuka admin.
 
-**2. Aplikasi Mobile (Flutter)**
+**2. Aplikasi Mobile Flutter**
 
-Digunakan untuk mengakses dan mengelola data dosen melalui perangkat Android.
+Aplikasi berbasis mobile yang digunakan untuk mengakses dan mengelola data dosen melalui perangkat Android.
 
-Kedua aplikasi menggunakan REST API yang sama sehingga data dikelola melalui satu database server.
+Kedua aplikasi menggunakan REST API yang sama sehingga perubahan data dapat diakses melalui kedua aplikasi.
 
-## 📖 Dokumentasi Proyek
+## Dokumentasi Proyek
 
-Dokumentasi tambahan proyek meliputi:
+Dokumentasi pendukung meliputi:
 
 - Entity Relationship Diagram (ERD).
 - Script SQL database.
-- Dokumentasi endpoint API.
+- Dokumentasi REST API.
 - Postman Collection atau Swagger.
-- Panduan instalasi dan konfigurasi.
+- Panduan instalasi.
 - Screenshot dan video demonstrasi aplikasi.
 
-Link dokumentasi API: **[Tambahkan link Postman atau Swagger]**
+Link Showcase: [Tambahkan link Showcase]
 
-Link Showcase: **[Tambahkan link Showcase proyek]**
+## Anggota Kelompok
 
-## 👥 Anggota Kelompok
-
-| No. | Nama | NIM |
+| No. | NIM | Nama |
 |---|---|---|
-| 1 | Theresia Evalina Barus | 2405181007 |
-| 2 | Rosa Xennia Juliana Parapat | 2405181002 |
-| 3 | Alya Hakiki | 2405181132 |
+| 1 | 2405181007 | Theresia Evalina Barus |
+| 2 | 2405181002 | Rosa Xennia Juliana Parapat |
+| 3 | 2405181047 | David Gerard Hutagaol |
+| 4 | 2405181117 | Sutanto Marpaung |
+| 5 | 2405181137 | Meidy Caroline Pangabean |
 
-## 🎓 Informasi Akademik
+## Informasi Akademik
 
 **Mata Kuliah:** Manajemen Database Client Server (PLMKB502)
 
@@ -240,7 +281,7 @@ Link Showcase: **[Tambahkan link Showcase proyek]**
 
 **Perguruan Tinggi:** Politeknik Negeri Medan
 
-**Tahun Akademik:** 2026/2027
+**Tahun Akademik:** Ganjil 2026/2027
 
 ---
 
