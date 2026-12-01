@@ -176,3 +176,53 @@ $routes->options('dosen/(:any)', static function () {
     $routes->get('integrasi/dosen/(:num)', 'IntegrasiApi::show/$1');
     $routes->get('integrasi/cek-jadwal', 'IntegrasiApi::cekJadwal');
 });
+
+// =====================================
+// API VERSION 1
+// =====================================
+
+$routes->group('api/v1', [
+    'namespace' => 'App\Controllers\Api'
+], function ($routes) {
+
+    // AUTHENTICATION
+    $routes->post('auth/login', 'AuthApi::login', [
+        'filter' => 'rateLimit:5,60'
+    ]);
+
+    $routes->get('auth/verify', 'AuthApi::verify', [
+        'filter' => 'apiToken:admin'
+    ]);
+
+    // GET DOSEN
+    $routes->get('cek-koneksi', 'Dosen::cekKoneksi');
+    $routes->get('dosen', 'Dosen::index');
+    $routes->get('dosen/search', 'Dosen::search');
+    $routes->get('dosen/filter', 'Dosen::filter');
+    $routes->get('dosen/(:segment)', 'Dosen::show/$1');
+
+    // POST DOSEN
+    $routes->post('dosen', 'Dosen::store', [
+        'filter' => 'apiKey'
+    ]);
+
+    // PUT DOSEN
+    $routes->put('dosen/(:num)', 'Dosen::update/$1', [
+        'filter' => 'apiKey'
+    ]);
+
+    // PATCH DOSEN
+    $routes->patch('dosen/(:num)', 'Dosen::update/$1', [
+        'filter' => 'apiKey'
+    ]);
+
+    // DELETE DOSEN
+    $routes->delete('dosen/(:num)', 'Dosen::delete/$1', [
+        'filter' => 'apiKey'
+    ]);
+
+    // INTEGRASI
+    $routes->get('integrasi', 'IntegrasiApi::index');
+    $routes->get('integrasi/dosen/(:num)', 'IntegrasiApi::show/$1');
+    $routes->get('integrasi/cek-jadwal', 'IntegrasiApi::cekJadwal');
+});
