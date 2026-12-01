@@ -1,69 +1,247 @@
-# CodeIgniter 4 Application Starter
+# API DATA DOSEN TRPL KELOMPOK 4
 
-## What is CodeIgniter?
+## 📌 Deskripsi Proyek
 
-CodeIgniter is a PHP full-stack web framework that is light, fast, flexible and secure.
-More information can be found at the [official site](https://codeigniter.com).
+API Data Dosen TRPL Kelompok 4 merupakan aplikasi backend berbasis REST API yang dikembangkan untuk mengelola data dosen pada Program Studi Teknologi Rekayasa Perangkat Lunak (TRPL), Politeknik Negeri Medan.
 
-This repository holds a composer-installable app starter.
-It has been built from the
-[development repository](https://github.com/codeigniter4/CodeIgniter4).
+Proyek ini dibuat untuk memenuhi tugas akhir mata kuliah **Manajemen Database Client Server (PLMKB502)**.
 
-More information about the plans for version 4 can be found in [CodeIgniter 4](https://forum.codeigniter.com/forumdisplay.php?fid=28) on the forums.
+Sistem dirancang menggunakan arsitektur Client-Server dengan menghubungkan dua aplikasi client, yaitu Web Admin dan aplikasi Mobile berbasis Flutter, melalui satu REST API. Seluruh data dikelola secara terpusat menggunakan database PostgreSQL pada Supabase.
 
-You can read the [user guide](https://codeigniter.com/user_guide/)
-corresponding to the latest version of the framework. 
+Dengan arsitektur ini, perubahan data yang dilakukan melalui Web Admin dapat diakses melalui aplikasi Flutter, begitu juga sebaliknya.
 
-## Installation & updates
+## 🎯 Tujuan Proyek
 
-`composer create-project codeigniter4/appstarter` then `composer update` whenever
-there is a new release of the framework.
+1. Membangun layanan REST API untuk pengelolaan data dosen.
+2. Mengintegrasikan aplikasi Web Admin dan Flutter melalui satu API.
+3. Mengimplementasikan database server PostgreSQL secara online.
+4. Menerapkan operasi CRUD (Create, Read, Update, Delete).
+5. Menjaga konsistensi data antara kedua aplikasi client.
 
-When updating, check the release notes to see if there are any changes you might need to apply
-to your `app` folder. The affected files can be copied or merged from
-`vendor/codeigniter4/framework/app`.
+## 🛠️ Teknologi yang Digunakan
 
-## Setup
+| Teknologi | Keterangan |
+|---|---|
+| PHP | Bahasa pemrograman backend |
+| CodeIgniter 4 | Framework REST API |
+| PostgreSQL | Sistem manajemen basis data |
+| Supabase | Database online |
+| Hostless | Hosting backend API |
+| Flutter | Aplikasi mobile client |
+| Web Admin | Aplikasi web client |
+| Git & GitHub | Version control dan penyimpanan source code |
 
-Copy `env` to `.env` and tailor for your app, specifically the baseURL
-and any database settings.
+## 🏗️ Arsitektur Sistem
 
-## Important Change with index.php.
+Proyek ini menggunakan arsitektur Client-Server yang terdiri dari dua aplikasi client, satu backend REST API, dan satu database server.
 
-`index.php` is no longer in the root of the project! It has been moved inside the *public* folder,
-for better security and separation of components.
+### Alur Sistem
 
-This means that you should configure your web server to "point" to your project's *public* folder, and
-not to the project root. A better practice would be to configure a virtual host to point there. A poor practice would be to point your web server to the project root and expect to enter *public/...*, as the rest of your logic and the
-framework are exposed.
+```text
+       WEB ADMIN             FLUTTER
+           |                    |
+           |                    |
+           +---------+----------+
+                     |
+                     v
+              REST API SERVER
+             CODEIGNITER 4
+                 HOSTLESS
+                     |
+                     |
+                     v
+              DATABASE SERVER
+                SUPABASE
+               POSTGRESQL
+```
 
-**Please** read the user guide for a better explanation of how CI4 works!
+**Penjelasan:**
 
-## Repository Management
+1. Web Admin mengirimkan request melalui REST API.
+2. Aplikasi Flutter mengirimkan request melalui REST API yang sama.
+3. Backend CodeIgniter 4 menerima dan memproses request.
+4. Backend berkomunikasi dengan database PostgreSQL pada Supabase.
+5. Data yang tersimpan dapat diakses oleh kedua aplikasi client melalui API.
 
-We use GitHub issues, in our main repository, to track **BUGS** and to track approved **DEVELOPMENT** work packages.
-We use our [forum](http://forum.codeigniter.com) to provide SUPPORT and to discuss
-FEATURE REQUESTS.
+## 🌐 URL API
 
-This repository is a "distribution" one, built by our release preparation script.
-Problems with it can be raised on our forum, or as issues in the main repository.
+**Base URL:**
 
-## Server Requirements
+```text
+https://api-data-dosen-trpl-kelompok-4.hostless.app
+```
 
-PHP version 8.2 or higher is required, with the following extensions installed:
+**Endpoint Data Dosen:**
 
-- [intl](http://php.net/manual/en/intl.requirements.php)
-- [mbstring](http://php.net/manual/en/mbstring.installation.php)
+```text
+https://api-data-dosen-trpl-kelompok-4.hostless.app/api/dosen
+```
 
-> [!WARNING]
-> - The end of life date for PHP 7.4 was November 28, 2022
-> - The end of life date for PHP 8.0 was November 26, 2023.
-> - The end of life date for PHP 8.1 was December 31, 2025.
-> - If you are still using below PHP 8.2, you should upgrade immediately.
-> - The end of life date for PHP 8.2 will be December 31, 2026.
+## ⚙️ Fitur Utama
 
-Additionally, make sure that the following extensions are enabled in your PHP:
+- Menampilkan data dosen (Read).
+- Menambahkan data dosen (Create).
+- Mengubah data dosen (Update).
+- Menghapus data dosen (Delete).
+- Pencarian data dosen.
+- Filter data dosen.
+- Integrasi data antara Web Admin dan aplikasi Flutter.
+- Pengelolaan data melalui database PostgreSQL secara online.
 
-- json (enabled by default - don't turn it off)
-- [mysqlnd](http://php.net/manual/en/mysqlnd.install.php) if you plan to use MySQL
-- [libcurl](http://php.net/manual/en/curl.requirements.php) if you plan to use the HTTP\CURLRequest library.
+## 🗄️ Database Server
+
+Database proyek menggunakan **PostgreSQL** yang dikelola melalui **Supabase** sebagai database server online.
+
+Database berfungsi sebagai pusat penyimpanan data yang digunakan bersama oleh Web Admin dan aplikasi Flutter melalui REST API.
+
+Dengan penggunaan satu database server, perubahan data pada satu aplikasi dapat diakses oleh aplikasi lainnya melalui API.
+
+## 📂 Struktur Repository
+
+Struktur utama repository backend:
+
+```text
+API_DATA_DOSEN_TRPL_KELOMPOK_4/
+│
+├── app/
+│   ├── Config/
+│   ├── Controllers/
+│   ├── Models/
+│   ├── Database/
+│   └── Views/
+│
+├── public/
+├── tests/
+├── writable/
+│
+├── .dockerignore
+├── .gitignore
+├── Dockerfile
+├── composer.json
+├── composer.lock
+├── env
+├── LICENSE
+├── phpunit.dist.xml
+├── preload.php
+├── spark
+└── README.md
+```
+
+## 🚀 Instalasi dan Konfigurasi
+
+### 1. Persyaratan Sistem
+
+Pastikan perangkat sudah memiliki:
+
+- PHP sesuai versi yang didukung proyek.
+- Composer.
+- Git.
+- Koneksi internet.
+
+### 2. Clone Repository
+
+Jalankan perintah berikut pada terminal:
+
+```bash
+git clone https://github.com/theresiaevelinabarus/API_DATA_DOSEN_TRPL_KELOMPOK_4.git
+```
+
+### 3. Masuk ke Folder Proyek
+
+```bash
+cd API_DATA_DOSEN_TRPL_KELOMPOK_4
+```
+
+### 4. Instal Dependensi
+
+```bash
+composer install
+```
+
+### 5. Konfigurasi Environment
+
+Salin file `env` menjadi `.env`.
+
+Kemudian sesuaikan konfigurasi aplikasi dan koneksi database PostgreSQL Supabase pada file `.env`.
+
+Pastikan informasi koneksi database menggunakan kredensial yang valid.
+
+**Catatan keamanan:** Jangan mengunggah file `.env`, password database, API key, access token, atau informasi rahasia lainnya ke repository publik.
+
+### 6. Jalankan Aplikasi Secara Lokal
+
+```bash
+php spark serve
+```
+
+Secara default, aplikasi lokal dapat diakses melalui:
+
+```text
+http://localhost:8080
+```
+
+## 🧪 Pengujian API
+
+Endpoint API dapat diuji menggunakan Postman atau aplikasi pengujian API lainnya.
+
+Endpoint utama data dosen:
+
+```text
+GET    /api/dosen
+POST   /api/dosen
+PUT    /api/dosen/{id}
+DELETE /api/dosen/{id}
+```
+
+Catatan: Metode dan parameter endpoint perlu disesuaikan dengan konfigurasi Routes dan Controller yang sebenarnya pada repository.
+
+## 🔗 Integrasi Aplikasi Client
+
+Sistem ini memiliki dua aplikasi client:
+
+**1. Web Admin**
+
+Digunakan untuk mengelola data dosen melalui antarmuka berbasis web.
+
+**2. Aplikasi Mobile (Flutter)**
+
+Digunakan untuk mengakses dan mengelola data dosen melalui perangkat Android.
+
+Kedua aplikasi menggunakan REST API yang sama sehingga data dikelola melalui satu database server.
+
+## 📖 Dokumentasi Proyek
+
+Dokumentasi tambahan proyek meliputi:
+
+- Entity Relationship Diagram (ERD).
+- Script SQL database.
+- Dokumentasi endpoint API.
+- Postman Collection atau Swagger.
+- Panduan instalasi dan konfigurasi.
+- Screenshot dan video demonstrasi aplikasi.
+
+Link dokumentasi API: **[Tambahkan link Postman atau Swagger]**
+
+Link Showcase: **[Tambahkan link Showcase proyek]**
+
+## 👥 Anggota Kelompok
+
+| No. | Nama | NIM |
+|---|---|---|
+| 1 | Theresia Evalina Barus | 2405181007 |
+| 2 | Rosa Xennia Juliana Parapat | 2405181002 |
+| 3 | Alya Hakiki | 2405181132 |
+
+## 🎓 Informasi Akademik
+
+**Mata Kuliah:** Manajemen Database Client Server (PLMKB502)
+
+**Program Studi:** D4 Teknologi Rekayasa Perangkat Lunak
+
+**Perguruan Tinggi:** Politeknik Negeri Medan
+
+**Tahun Akademik:** 2026/2027
+
+---
+
+© 2026 API Data Dosen TRPL Kelompok 4. All Rights Reserved.
