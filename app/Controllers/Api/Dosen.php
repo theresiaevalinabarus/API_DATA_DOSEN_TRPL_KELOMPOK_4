@@ -78,6 +78,7 @@ class Dosen extends BaseController
 
     // =====================================
     // GET: SEMUA DATA DOSEN
+    // DENGAN PAGINATION OPSIONAL
     // =====================================
 
     public function index()
@@ -89,8 +90,80 @@ class Dosen extends BaseController
         }
 
         try {
+            // Cek apakah parameter pagination dikirim
+            $pageInput = $this->request->getGet('page');
+            $limitInput = $this->request->getGet('limit');
+
+            $usePagination = (
+                $pageInput !== null ||
+                $limitInput !== null
+            );
+
+            // Jika tanpa pagination, pertahankan perilaku lama
+            if (!$usePagination) {
+                $data = $this->queryDosen()
+                    ->orderBy('id_dosen', 'ASC')
+                    ->get()
+                    ->getResultArray();
+
+                return $this->response->setJSON([
+                    'status'      => true,
+                    'message'     => 'Data dosen berhasil diambil',
+                    'akses'       => $this->isKelompok4()
+                        ? 'Kelompok 4 - Akses Lengkap'
+                        : 'Publik - Akses Terbatas',
+                    'jumlah_data' => count($data),
+                    'data'        => $data
+                ]);
+            }
+
+            // Default jika hanya salah satu parameter dikirim
+            $pageInput = $pageInput ?? '1';
+            $limitInput = $limitInput ?? '10';
+
+            // Validasi page dan limit
+            if (
+                !ctype_digit((string) $pageInput) ||
+                !ctype_digit((string) $limitInput) ||
+                (int) $pageInput < 1 ||
+                (int) $limitInput < 1
+            ) {
+                return $this->response
+                    ->setStatusCode(400)
+                    ->setJSON([
+                        'status'  => false,
+                        'message' => 'Parameter page dan limit harus berupa angka positif'
+                    ]);
+            }
+
+            $page = (int) $pageInput;
+            $limit = (int) $limitInput;
+
+            // Batasi maksimal 100 data per halaman
+            if ($limit > 100) {
+                return $this->response
+                    ->setStatusCode(400)
+                    ->setJSON([
+                        'status'  => false,
+                        'message' => 'Limit maksimal adalah 100'
+                    ]);
+            }
+
+            // Hitung total seluruh data
+            $countBuilder = clone $this->queryDosen();
+
+            $totalData = $countBuilder->countAllResults();
+
+            // Hitung jumlah halaman
+            $totalPages = (int) ceil($totalData / $limit);
+
+            // Hitung posisi awal data
+            $offset = ($page - 1) * $limit;
+
+            // Ambil data sesuai halaman
             $data = $this->queryDosen()
                 ->orderBy('id_dosen', 'ASC')
+                ->limit($limit, $offset)
                 ->get()
                 ->getResultArray();
 
@@ -101,6 +174,14 @@ class Dosen extends BaseController
                     ? 'Kelompok 4 - Akses Lengkap'
                     : 'Publik - Akses Terbatas',
                 'jumlah_data' => count($data),
+                'pagination'  => [
+                    'current_page'  => $page,
+                    'per_page'      => $limit,
+                    'total_data'    => $totalData,
+                    'total_pages'   => $totalPages,
+                    'has_next'      => $page < $totalPages,
+                    'has_previous'  => $page > 1
+                ],
                 'data'        => $data
             ]);
 
@@ -231,7 +312,7 @@ class Dosen extends BaseController
             return $validation;
         }
 
-        $status  = trim((string) $this->request->getGet('status'));
+        $status = trim((string) $this->request->getGet('status'));
         $jabatan = trim((string) $this->request->getGet('jabatan'));
 
         if ($status === '') {
@@ -274,19 +355,21 @@ class Dosen extends BaseController
                 ]);
         }
     }
-// =====================================
-// OPTIONS: INFORMASI HTTP METHOD
-// =====================================
 
-public function options()
-{
-    return $this->response
-        ->setHeader(
-            'Allow',
-            'GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS'
-        )
-        ->setStatusCode(204);
-}
+    // =====================================
+    // OPTIONS: INFORMASI HTTP METHOD
+    // =====================================
+
+    public function options()
+    {
+        return $this->response
+            ->setHeader(
+                'Allow',
+                'GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS'
+            )
+            ->setStatusCode(204);
+    }
+
     // =====================================
     // GET: CEK KONEKSI DATABASE
     // =====================================
@@ -371,7 +454,7 @@ public function options()
     }
 
     // =====================================
-    // PUT: UBAH DATA DOSEN
+    // PUT / PATCH: UBAH DATA DOSEN
     // =====================================
 
     public function update($id)
@@ -429,7 +512,7 @@ public function options()
             ]);
 
         } catch (\Throwable $e) {
-            log_message('error', 'PUT dosen: ' . $e->getMessage());
+            log_message('error', 'PUT/PATCH dosen: ' . $e->getMessage());
 
             return $this->response
                 ->setStatusCode(500)
