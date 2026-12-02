@@ -9,14 +9,141 @@ class Dosen extends BaseController
 {
     protected $dosenModel;
 
+    private array $allowedFields = [
+        'kode_dosen',
+        'nip',
+        'nama',
+        'id_jabatan',
+        'id_status_prodi',
+        'id_status_aktivitas',
+        'id_pendidikan',
+        'id_agama',
+        'jabatan_fungsional',
+        'status_prodi',
+        'status_aktivitas',
+        'pendidikan_terakhir',
+        'agama',
+        'tahun_lulus',
+        'jenis_kelamin',
+        'no_hp'
+    ];
+
+    private array $requiredFields = [
+        'kode_dosen',
+        'nip',
+        'nama',
+        'jabatan_fungsional',
+        'status_prodi',
+        'status_aktivitas',
+        'pendidikan_terakhir',
+        'jenis_kelamin'
+    ];
+
+    private array $enumRules = [
+        'jabatan_fungsional' => [
+            'Asisten Ahli',
+            'Lektor',
+            'Lektor Kepala'
+        ],
+        'status_prodi' => [
+            'Dosen Tetap',
+            'Tidak Tetap'
+        ],
+        'pendidikan_terakhir' => [
+            'S2',
+            'S3'
+        ],
+        'jenis_kelamin' => [
+            'LAKI-LAKI',
+            'PEREMPUAN'
+        ]
+    ];
+
+    private array $foreignKeys = [
+        'id_jabatan' => [
+            'table'  => 'jabatan_fungsional',
+            'column' => 'id_jabatan'
+        ],
+        'id_status_prodi' => [
+            'table'  => 'status_prodi',
+            'column' => 'id_status_prodi'
+        ],
+        'id_status_aktivitas' => [
+            'table'  => 'status_aktivitas',
+            'column' => 'id_status_aktivitas'
+        ],
+        'id_pendidikan' => [
+            'table'  => 'pendidikan_terakhir',
+            'column' => 'id_pendidikan'
+        ],
+        'id_agama' => [
+            'table'  => 'agama',
+            'column' => 'id_agama'
+        ]
+    ];
+
     public function __construct()
     {
         $this->dosenModel = new DosenModel();
     }
 
-    // =====================================
+    // ==================================================
+    // RESPONSE JSON SERAGAM
+    // ==================================================
+
+    private function success(
+        string $message,
+        $data = null,
+        int $httpCode = 200,
+        array $extra = []
+    ) {
+        $response = [
+            'status'  => 'success',
+            'message' => $message,
+            'data'    => $data
+        ];
+
+        return $this->response
+            ->setStatusCode($httpCode)
+            ->setJSON(array_merge($response, $extra));
+    }
+
+    private function error(
+        string $message,
+        int $httpCode = 400,
+        array $errors = []
+    ) {
+        $response = [
+            'status'  => 'error',
+            'message' => $message,
+            'data'    => null
+        ];
+
+        if (!empty($errors)) {
+            $response['errors'] = $errors;
+        }
+
+        return $this->response
+            ->setStatusCode($httpCode)
+            ->setJSON($response);
+    }
+
+    private function serverError(
+        string $logMessage,
+        string $publicMessage
+    ) {
+        // Detail teknis hanya dicatat di log server.
+        log_message('error', $logMessage);
+
+        return $this->error(
+            $publicMessage,
+            500
+        );
+    }
+
+    // ==================================================
     // VALIDASI API KEY
-    // =====================================
+    // ==================================================
 
     private function isKelompok4(): bool
     {
@@ -31,35 +158,30 @@ class Dosen extends BaseController
             && hash_equals($apiKey, $requestKey);
     }
 
-    /**
-     * API Key kosong = akses publik.
-     * API Key salah = akses ditolak.
-     */
     private function validateOptionalApiKey()
     {
         $requestKey = trim(
             $this->request->getHeaderLine('X-API-KEY')
         );
 
+        // Tanpa API Key tetap mendapat akses publik terbatas.
         if ($requestKey === '') {
             return null;
         }
 
         if (!$this->isKelompok4()) {
-            return $this->response
-                ->setStatusCode(401)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Akses ditolak. API Key tidak valid.'
-                ]);
+            return $this->error(
+                'Akses ditolak. API Key tidak valid.',
+                401
+            );
         }
 
         return null;
     }
 
-    // =====================================
-    // QUERY DATA DOSEN BERDASARKAN AKSES
-    // =====================================
+    // ==================================================
+    // QUERY DATA BERDASARKAN HAK AKSES
+    // ==================================================
 
     private function queryDosen()
     {
@@ -76,10 +198,280 @@ class Dosen extends BaseController
         ]);
     }
 
-    // =====================================
+    // ==================================================
+    // VALIDASI ID
+    // ==================================================
+
+    private function isPositiveInteger($value): bool
+    {
+        if (
+            !is_string($value)
+            && !is_int($value)
+        ) {
+            return false;
+        }
+
+        $value = (string) $value;
+
+        if (!ctype_digit($value)) {
+            return false;
+        }
+
+        $number = filter_var(
+            $value,
+            FILTER_VALIDATE_INT
+        );
+
+        return $number !== false && $number > 0;
+    }
+
+    // ==================================================
+    // MEMBACA BODY JSON
+    // ==================================================
+
+    private function getJsonBody(): ?array
+    {
+        $data = $this->request->getJSON(true);
+
+        if (!is_array($data) || empty($data)) {
+            return null;
+        }
+
+        return $data;
+    }
+
+    // ==================================================
+    // VALIDASI INPUT DOSEN
+    // ==================================================
+
+    private function validateDosenData(
+        array &$data,
+        bool $isCreate,
+        ?int $excludeId = null
+    ): array {
+        $errors = [];
+
+        // 1. Tolak field yang tidak dikenal.
+        $unknownFields = array_diff(
+            array_keys($data),
+            $this->allowedFields
+        );
+
+        foreach ($unknownFields as $field) {
+            $errors[$field] = 'Field tidak diizinkan.';
+        }
+
+        if (!empty($unknownFields)) {
+            return $errors;
+        }
+
+        // 2. Periksa field wajib saat menambahkan data.
+        if ($isCreate) {
+            foreach ($this->requiredFields as $field) {
+                if (
+                    !array_key_exists($field, $data)
+                    || $data[$field] === null
+                    || (
+                        is_string($data[$field])
+                        && trim($data[$field]) === ''
+                    )
+                ) {
+                    $errors[$field] = ucfirst(str_replace(
+                        '_',
+                        ' ',
+                        $field
+                    )) . ' wajib diisi.';
+                }
+            }
+        }
+
+        // 3. Validasi semua field teks yang dikirim.
+        $textFields = [
+            'kode_dosen',
+            'nip',
+            'nama',
+            'jabatan_fungsional',
+            'status_prodi',
+            'status_aktivitas',
+            'pendidikan_terakhir',
+            'agama',
+            'jenis_kelamin',
+            'no_hp'
+        ];
+
+        foreach ($textFields as $field) {
+            if (!array_key_exists($field, $data)) {
+                continue;
+            }
+
+            if ($data[$field] === null) {
+                continue;
+            }
+
+            if (!is_string($data[$field])) {
+                $errors[$field] = 'Harus berupa teks.';
+                continue;
+            }
+
+            $data[$field] = trim($data[$field]);
+
+            if ($data[$field] === '') {
+                $errors[$field] = 'Tidak boleh kosong.';
+            }
+        }
+
+        // 4. Validasi NIP: harus 18 digit angka.
+        if (
+            isset($data['nip'])
+            && !isset($errors['nip'])
+        ) {
+            if (!preg_match('/^[0-9]{18}$/', $data['nip'])) {
+                $errors['nip'] = 'NIP harus terdiri dari 18 digit angka.';
+            }
+        }
+
+        // 5. Validasi nama.
+        if (
+            isset($data['nama'])
+            && !isset($errors['nama'])
+            && mb_strlen($data['nama']) < 2
+        ) {
+            $errors['nama'] = 'Nama minimal terdiri dari 2 karakter.';
+        }
+
+        // 6. Validasi kode dosen.
+        if (
+            isset($data['kode_dosen'])
+            && !isset($errors['kode_dosen'])
+            && $data['kode_dosen'] === ''
+        ) {
+            $errors['kode_dosen'] = 'Kode dosen wajib diisi.';
+        }
+
+        // 7. Validasi pilihan berdasarkan CHECK constraint database.
+        foreach ($this->enumRules as $field => $allowedValues) {
+            if (
+                !array_key_exists($field, $data)
+                || isset($errors[$field])
+            ) {
+                continue;
+            }
+
+            if ($field === 'jenis_kelamin') {
+                $data[$field] = strtoupper($data[$field]);
+            }
+
+            if (!in_array($data[$field], $allowedValues, true)) {
+                $errors[$field] = 'Nilai tidak sesuai. Pilihan yang diizinkan: '
+                    . implode(', ', $allowedValues) . '.';
+            }
+        }
+
+        // 8. Validasi tahun lulus (kolom PostgreSQL SMALLINT).
+        if (
+            array_key_exists('tahun_lulus', $data)
+            && $data['tahun_lulus'] !== null
+            && $data['tahun_lulus'] !== ''
+        ) {
+            $tahun = filter_var(
+                $data['tahun_lulus'],
+                FILTER_VALIDATE_INT
+            );
+
+            if (
+                $tahun === false
+                || $tahun < 1
+                || $tahun > 32767
+            ) {
+                $errors['tahun_lulus'] =
+                    'Tahun lulus harus berupa bilangan bulat positif yang valid.';
+            } else {
+                $data['tahun_lulus'] = $tahun;
+            }
+        }
+
+        // 9. Validasi Foreign Key.
+        foreach ($this->foreignKeys as $field => $reference) {
+            if (!array_key_exists($field, $data)) {
+                continue;
+            }
+
+            if (
+                $data[$field] === null
+                || $data[$field] === ''
+            ) {
+                $data[$field] = null;
+                continue;
+            }
+
+            if (!$this->isPositiveInteger($data[$field])) {
+                $errors[$field] = 'Harus berupa ID angka positif.';
+                continue;
+            }
+
+            $exists = $this->db()
+                ->table($reference['table'])
+                ->where($reference['column'], (int) $data[$field])
+                ->countAllResults();
+
+            if ($exists === 0) {
+                $errors[$field] = 'Data referensi tidak ditemukan.';
+            } else {
+                $data[$field] = (int) $data[$field];
+            }
+        }
+
+        // 10. Validasi NIP unik.
+        if (
+            isset($data['nip'])
+            && !isset($errors['nip'])
+        ) {
+            $builder = $this->db()
+                ->table('dosen')
+                ->where('nip', $data['nip']);
+
+            if ($excludeId !== null) {
+                $builder->where('id_dosen !=', $excludeId);
+            }
+
+            if ($builder->countAllResults() > 0) {
+                $errors['nip'] = 'NIP sudah terdaftar.';
+            }
+        }
+
+        // 11. Validasi kode dosen unik.
+        if (
+            isset($data['kode_dosen'])
+            && !isset($errors['kode_dosen'])
+        ) {
+            $builder = $this->db()
+                ->table('dosen')
+                ->where('kode_dosen', $data['kode_dosen']);
+
+            if ($excludeId !== null) {
+                $builder->where('id_dosen !=', $excludeId);
+            }
+
+            if ($builder->countAllResults() > 0) {
+                $errors['kode_dosen'] = 'Kode dosen sudah terdaftar.';
+            }
+        }
+
+        return $errors;
+    }
+
+    // ==================================================
+    // DATABASE CONNECTION
+    // ==================================================
+
+    private function db()
+    {
+        return \Config\Database::connect();
+    }
+
+    // ==================================================
     // GET: SEMUA DATA DOSEN
-    // DENGAN PAGINATION OPSIONAL
-    // =====================================
+    // ==================================================
 
     public function index()
     {
@@ -90,116 +482,100 @@ class Dosen extends BaseController
         }
 
         try {
-            // Cek apakah parameter pagination dikirim
             $pageInput = $this->request->getGet('page');
             $limitInput = $this->request->getGet('limit');
 
             $usePagination = (
-                $pageInput !== null ||
-                $limitInput !== null
+                $pageInput !== null
+                || $limitInput !== null
             );
 
-            // Jika tanpa pagination, pertahankan perilaku lama
             if (!$usePagination) {
                 $data = $this->queryDosen()
                     ->orderBy('id_dosen', 'ASC')
                     ->get()
                     ->getResultArray();
 
-                return $this->response->setJSON([
-                    'status'      => true,
-                    'message'     => 'Data dosen berhasil diambil',
-                    'akses'       => $this->isKelompok4()
-                        ? 'Kelompok 4 - Akses Lengkap'
-                        : 'Publik - Akses Terbatas',
-                    'jumlah_data' => count($data),
-                    'data'        => $data
-                ]);
+                return $this->success(
+                    'Data dosen berhasil diambil',
+                    $data,
+                    200,
+                    [
+                        'akses' => $this->isKelompok4()
+                            ? 'Kelompok 4 - Akses Lengkap'
+                            : 'Publik - Akses Terbatas',
+                        'jumlah_data' => count($data)
+                    ]
+                );
             }
 
-            // Default jika hanya salah satu parameter dikirim
             $pageInput = $pageInput ?? '1';
             $limitInput = $limitInput ?? '10';
 
-            // Validasi page dan limit
             if (
-                !ctype_digit((string) $pageInput) ||
-                !ctype_digit((string) $limitInput) ||
-                (int) $pageInput < 1 ||
-                (int) $limitInput < 1
+                !$this->isPositiveInteger((string) $pageInput)
+                || !$this->isPositiveInteger((string) $limitInput)
             ) {
-                return $this->response
-                    ->setStatusCode(400)
-                    ->setJSON([
-                        'status'  => false,
-                        'message' => 'Parameter page dan limit harus berupa angka positif'
-                    ]);
+                return $this->error(
+                    'Parameter page dan limit harus berupa angka positif.',
+                    400
+                );
             }
 
             $page = (int) $pageInput;
             $limit = (int) $limitInput;
 
-            // Batasi maksimal 100 data per halaman
             if ($limit > 100) {
-                return $this->response
-                    ->setStatusCode(400)
-                    ->setJSON([
-                        'status'  => false,
-                        'message' => 'Limit maksimal adalah 100'
-                    ]);
+                return $this->error(
+                    'Limit maksimal adalah 100.',
+                    400
+                );
             }
 
-            // Hitung total seluruh data
-            $countBuilder = clone $this->queryDosen();
+            $totalData = (clone $this->queryDosen())
+                ->countAllResults();
 
-            $totalData = $countBuilder->countAllResults();
-
-            // Hitung jumlah halaman
             $totalPages = (int) ceil($totalData / $limit);
 
-            // Hitung posisi awal data
             $offset = ($page - 1) * $limit;
 
-            // Ambil data sesuai halaman
             $data = $this->queryDosen()
                 ->orderBy('id_dosen', 'ASC')
                 ->limit($limit, $offset)
                 ->get()
                 ->getResultArray();
 
-            return $this->response->setJSON([
-                'status'      => true,
-                'message'     => 'Data dosen berhasil diambil',
-                'akses'       => $this->isKelompok4()
-                    ? 'Kelompok 4 - Akses Lengkap'
-                    : 'Publik - Akses Terbatas',
-                'jumlah_data' => count($data),
-                'pagination'  => [
-                    'current_page'  => $page,
-                    'per_page'      => $limit,
-                    'total_data'    => $totalData,
-                    'total_pages'   => $totalPages,
-                    'has_next'      => $page < $totalPages,
-                    'has_previous'  => $page > 1
-                ],
-                'data'        => $data
-            ]);
+            return $this->success(
+                'Data dosen berhasil diambil',
+                $data,
+                200,
+                [
+                    'akses' => $this->isKelompok4()
+                        ? 'Kelompok 4 - Akses Lengkap'
+                        : 'Publik - Akses Terbatas',
+                    'jumlah_data' => count($data),
+                    'pagination' => [
+                        'current_page' => $page,
+                        'per_page' => $limit,
+                        'total_data' => $totalData,
+                        'total_pages' => $totalPages,
+                        'has_next' => $page < $totalPages,
+                        'has_previous' => $page > 1
+                    ]
+                ]
+            );
 
         } catch (\Throwable $e) {
-            log_message('error', 'GET semua dosen: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Gagal mengambil data dosen'
-                ]);
+            return $this->serverError(
+                'GET semua dosen: ' . $e->getMessage(),
+                'Gagal mengambil data dosen.'
+            );
         }
     }
 
-    // =====================================
+    // ==================================================
     // GET: DETAIL DOSEN
-    // =====================================
+    // ==================================================
 
     public function show($id)
     {
@@ -209,13 +585,11 @@ class Dosen extends BaseController
             return $validation;
         }
 
-        if (!ctype_digit((string) $id) || (int) $id < 1) {
-            return $this->response
-                ->setStatusCode(400)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'ID dosen harus berupa angka positif'
-                ]);
+        if (!$this->isPositiveInteger((string) $id)) {
+            return $this->error(
+                'ID dosen harus berupa angka positif.',
+                400
+            );
         }
 
         try {
@@ -225,35 +599,28 @@ class Dosen extends BaseController
                 ->getRowArray();
 
             if (!$data) {
-                return $this->response
-                    ->setStatusCode(404)
-                    ->setJSON([
-                        'status'  => false,
-                        'message' => 'Data dosen tidak ditemukan'
-                    ]);
+                return $this->error(
+                    'Data dosen tidak ditemukan.',
+                    404
+                );
             }
 
-            return $this->response->setJSON([
-                'status'  => true,
-                'message' => 'Detail dosen berhasil diambil',
-                'data'    => $data
-            ]);
+            return $this->success(
+                'Detail dosen berhasil diambil',
+                $data
+            );
 
         } catch (\Throwable $e) {
-            log_message('error', 'GET detail dosen: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Gagal mengambil detail dosen'
-                ]);
+            return $this->serverError(
+                'GET detail dosen: ' . $e->getMessage(),
+                'Gagal mengambil detail dosen.'
+            );
         }
     }
 
-    // =====================================
+    // ==================================================
     // GET: PENCARIAN DOSEN
-    // =====================================
+    // ==================================================
 
     public function search()
     {
@@ -266,12 +633,17 @@ class Dosen extends BaseController
         $nama = trim((string) $this->request->getGet('nama'));
 
         if ($nama === '') {
-            return $this->response
-                ->setStatusCode(400)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Parameter nama wajib diisi'
-                ]);
+            return $this->error(
+                'Parameter nama wajib diisi.',
+                400
+            );
+        }
+
+        if (mb_strlen($nama) > 100) {
+            return $this->error(
+                'Parameter nama maksimal 100 karakter.',
+                400
+            );
         }
 
         try {
@@ -281,28 +653,26 @@ class Dosen extends BaseController
                 ->get()
                 ->getResultArray();
 
-            return $this->response->setJSON([
-                'status'      => true,
-                'message'     => 'Pencarian dosen berhasil',
-                'jumlah_data' => count($data),
-                'data'        => $data
-            ]);
+            return $this->success(
+                'Pencarian dosen berhasil',
+                $data,
+                200,
+                [
+                    'jumlah_data' => count($data)
+                ]
+            );
 
         } catch (\Throwable $e) {
-            log_message('error', 'Pencarian dosen: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Gagal mencari data dosen'
-                ]);
+            return $this->serverError(
+                'Pencarian dosen: ' . $e->getMessage(),
+                'Gagal mencari data dosen.'
+            );
         }
     }
 
-    // =====================================
+    // ==================================================
     // GET: FILTER DOSEN
-    // =====================================
+    // ==================================================
 
     public function filter()
     {
@@ -316,20 +686,50 @@ class Dosen extends BaseController
         $jabatan = trim((string) $this->request->getGet('jabatan'));
 
         if ($status === '') {
-            return $this->response
-                ->setStatusCode(400)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Parameter status wajib diisi'
-                ]);
+            return $this->error(
+                'Parameter status wajib diisi.',
+                400
+            );
         }
 
         try {
+            // Pastikan status benar-benar digunakan
+            // pada data referensi dosen yang tersedia.
+            $statusExists = $this->db()
+                ->table('dosen')
+                ->where('status_aktivitas', $status)
+                ->countAllResults();
+
+            if ($statusExists === 0) {
+                return $this->error(
+                    'Nilai status tidak valid atau belum tersedia.',
+                    422
+                );
+            }
+
+            if ($jabatan !== '') {
+                $jabatanValid = [
+                    'Asisten Ahli',
+                    'Lektor',
+                    'Lektor Kepala'
+                ];
+
+                if (!in_array($jabatan, $jabatanValid, true)) {
+                    return $this->error(
+                        'Nilai jabatan tidak valid.',
+                        422
+                    );
+                }
+            }
+
             $builder = $this->queryDosen()
                 ->where('status_aktivitas', $status);
 
             if ($jabatan !== '') {
-                $builder->where('jabatan_fungsional', $jabatan);
+                $builder->where(
+                    'jabatan_fungsional',
+                    $jabatan
+                );
             }
 
             $data = $builder
@@ -337,28 +737,26 @@ class Dosen extends BaseController
                 ->get()
                 ->getResultArray();
 
-            return $this->response->setJSON([
-                'status'      => true,
-                'message'     => 'Filter dosen berhasil',
-                'jumlah_data' => count($data),
-                'data'        => $data
-            ]);
+            return $this->success(
+                'Filter dosen berhasil',
+                $data,
+                200,
+                [
+                    'jumlah_data' => count($data)
+                ]
+            );
 
         } catch (\Throwable $e) {
-            log_message('error', 'Filter dosen: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Gagal memfilter data dosen'
-                ]);
+            return $this->serverError(
+                'Filter dosen: ' . $e->getMessage(),
+                'Gagal memfilter data dosen.'
+            );
         }
     }
 
-    // =====================================
-    // OPTIONS: INFORMASI HTTP METHOD
-    // =====================================
+    // ==================================================
+    // OPTIONS: HTTP METHOD
+    // ==================================================
 
     public function options()
     {
@@ -370,212 +768,224 @@ class Dosen extends BaseController
             ->setStatusCode(204);
     }
 
-    // =====================================
+    // ==================================================
     // GET: CEK KONEKSI DATABASE
-    // =====================================
+    // ==================================================
 
     public function cekKoneksi()
     {
         try {
-            $db = \Config\Database::connect();
-            $db->initialize();
-
-            $result = $db->query('SELECT 1 AS koneksi')
+            $result = $this->db()
+                ->query('SELECT 1 AS koneksi')
                 ->getRowArray();
 
-            return $this->response->setJSON([
-                'status'  => true,
-                'message' => 'API dan database berhasil terhubung',
-                'hasil'   => $result
-            ]);
+            return $this->success(
+                'API dan database berhasil terhubung',
+                $result
+            );
 
         } catch (\Throwable $e) {
-            log_message('error', 'Cek koneksi API: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Koneksi database gagal'
-                ]);
+            return $this->serverError(
+                'Cek koneksi API: ' . $e->getMessage(),
+                'Koneksi database gagal.'
+            );
         }
     }
 
-    // =====================================
+    // ==================================================
     // POST: TAMBAH DATA DOSEN
-    // =====================================
+    // ==================================================
 
     public function store()
     {
-        $data = $this->request->getJSON(true);
+        $data = $this->getJsonBody();
 
-        if (!is_array($data) || empty($data)) {
-            return $this->response
-                ->setStatusCode(400)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Body JSON wajib diisi'
-                ]);
+        if ($data === null) {
+            return $this->error(
+                'Body JSON wajib diisi dengan objek yang valid.',
+                400
+            );
         }
 
-        unset($data['id_dosen']);
+        // ID dibuat otomatis oleh database.
+        if (array_key_exists('id_dosen', $data)) {
+            return $this->error(
+                'Field id_dosen tidak boleh dikirim karena dibuat otomatis.',
+                422,
+                [
+                    'id_dosen' => 'Hapus field id_dosen dari request.'
+                ]
+            );
+        }
 
         try {
+            $errors = $this->validateDosenData(
+                $data,
+                true
+            );
+
+            if (!empty($errors)) {
+                return $this->error(
+                    'Validasi input gagal.',
+                    422,
+                    $errors
+                );
+            }
+
             $id = $this->dosenModel->insert($data);
 
             if ($id === false) {
-                return $this->response
-                    ->setStatusCode(400)
-                    ->setJSON([
-                        'status'  => false,
-                        'message' => 'Data dosen gagal ditambahkan',
-                        'errors'  => $this->dosenModel->errors()
-                    ]);
+                return $this->error(
+                    'Data dosen gagal ditambahkan.',
+                    422,
+                    $this->dosenModel->errors()
+                );
             }
 
-            return $this->response
-                ->setStatusCode(201)
-                ->setJSON([
-                    'status'   => true,
-                    'message'  => 'Data dosen berhasil ditambahkan',
-                    'id_dosen' => $id
-                ]);
+            $newData = $this->dosenModel->find($id);
+
+            return $this->success(
+                'Data dosen berhasil ditambahkan.',
+                $newData,
+                201
+            );
 
         } catch (\Throwable $e) {
-            log_message('error', 'POST dosen: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Terjadi kesalahan saat menambahkan data'
-                ]);
+            return $this->serverError(
+                'POST dosen: ' . $e->getMessage(),
+                'Terjadi kesalahan saat menambahkan data dosen.'
+            );
         }
     }
 
-    // =====================================
-    // PUT / PATCH: UBAH DATA DOSEN
-    // =====================================
+    // ==================================================
+    // PUT / PATCH: PERBARUI DATA DOSEN
+    // ==================================================
 
     public function update($id)
     {
-        if (!ctype_digit((string) $id) || (int) $id < 1) {
-            return $this->response
-                ->setStatusCode(400)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'ID dosen tidak valid'
-                ]);
+        if (!$this->isPositiveInteger((string) $id)) {
+            return $this->error(
+                'ID dosen harus berupa angka positif.',
+                400
+            );
         }
 
-        $data = $this->request->getJSON(true);
+        $data = $this->getJsonBody();
 
-        if (!is_array($data) || empty($data)) {
-            return $this->response
-                ->setStatusCode(400)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Body JSON wajib diisi'
-                ]);
+        if ($data === null) {
+            return $this->error(
+                'Body JSON wajib diisi dengan objek yang valid.',
+                400
+            );
         }
 
-        unset($data['id_dosen']);
+        if (array_key_exists('id_dosen', $data)) {
+            return $this->error(
+                'Field id_dosen tidak boleh diubah.',
+                422,
+                [
+                    'id_dosen' => 'ID dosen tidak dapat diubah melalui request.'
+                ]
+            );
+        }
 
         try {
             $dosen = $this->dosenModel->find((int) $id);
 
             if (!$dosen) {
-                return $this->response
-                    ->setStatusCode(404)
-                    ->setJSON([
-                        'status'  => false,
-                        'message' => 'Data dosen tidak ditemukan'
-                    ]);
+                return $this->error(
+                    'Data dosen tidak ditemukan.',
+                    404
+                );
             }
 
-            $berhasil = $this->dosenModel->update((int) $id, $data);
+            $errors = $this->validateDosenData(
+                $data,
+                false,
+                (int) $id
+            );
+
+            if (!empty($errors)) {
+                return $this->error(
+                    'Validasi input gagal.',
+                    422,
+                    $errors
+                );
+            }
+
+            $berhasil = $this->dosenModel->update(
+                (int) $id,
+                $data
+            );
 
             if (!$berhasil) {
-                return $this->response
-                    ->setStatusCode(400)
-                    ->setJSON([
-                        'status'  => false,
-                        'message' => 'Data dosen gagal diperbarui',
-                        'errors'  => $this->dosenModel->errors()
-                    ]);
+                return $this->error(
+                    'Data dosen gagal diperbarui.',
+                    422,
+                    $this->dosenModel->errors()
+                );
             }
 
-            return $this->response->setJSON([
-                'status'   => true,
-                'message'  => 'Data dosen berhasil diperbarui',
-                'id_dosen' => (int) $id
-            ]);
+            $updatedData = $this->dosenModel->find((int) $id);
+
+            return $this->success(
+                'Data dosen berhasil diperbarui.',
+                $updatedData
+            );
 
         } catch (\Throwable $e) {
-            log_message('error', 'PUT/PATCH dosen: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Terjadi kesalahan saat memperbarui data'
-                ]);
+            return $this->serverError(
+                'PUT/PATCH dosen: ' . $e->getMessage(),
+                'Terjadi kesalahan saat memperbarui data dosen.'
+            );
         }
     }
 
-    // =====================================
+    // ==================================================
     // DELETE: HAPUS DATA DOSEN
-    // =====================================
+    // ==================================================
 
     public function delete($id)
     {
-        if (!ctype_digit((string) $id) || (int) $id < 1) {
-            return $this->response
-                ->setStatusCode(400)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'ID dosen tidak valid'
-                ]);
+        if (!$this->isPositiveInteger((string) $id)) {
+            return $this->error(
+                'ID dosen harus berupa angka positif.',
+                400
+            );
         }
 
         try {
             $dosen = $this->dosenModel->find((int) $id);
 
             if (!$dosen) {
-                return $this->response
-                    ->setStatusCode(404)
-                    ->setJSON([
-                        'status'  => false,
-                        'message' => 'Data dosen tidak ditemukan'
-                    ]);
+                return $this->error(
+                    'Data dosen tidak ditemukan.',
+                    404
+                );
             }
 
             $berhasil = $this->dosenModel->delete((int) $id);
 
             if (!$berhasil) {
-                return $this->response
-                    ->setStatusCode(400)
-                    ->setJSON([
-                        'status'  => false,
-                        'message' => 'Data dosen gagal dihapus'
-                    ]);
+                return $this->error(
+                    'Data dosen gagal dihapus.',
+                    422
+                );
             }
 
-            return $this->response->setJSON([
-                'status'   => true,
-                'message'  => 'Data dosen berhasil dihapus',
-                'id_dosen' => (int) $id
-            ]);
+            return $this->success(
+                'Data dosen berhasil dihapus.',
+                [
+                    'id_dosen' => (int) $id
+                ]
+            );
 
         } catch (\Throwable $e) {
-            log_message('error', 'DELETE dosen: ' . $e->getMessage());
-
-            return $this->response
-                ->setStatusCode(500)
-                ->setJSON([
-                    'status'  => false,
-                    'message' => 'Terjadi kesalahan saat menghapus data'
-                ]);
+            return $this->serverError(
+                'DELETE dosen: ' . $e->getMessage(),
+                'Terjadi kesalahan saat menghapus data dosen.'
+            );
         }
     }
 }

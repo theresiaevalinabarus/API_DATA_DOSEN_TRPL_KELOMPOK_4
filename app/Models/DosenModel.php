@@ -35,4 +35,8 @@ class DosenModel extends Model
         'jenis_kelamin',
         'no_hp'
     ];
+
+    // Validasi input dilakukan secara terpusat
+    // pada Controller API Dosen.
+    protected $skipValidation = false;
 }
