@@ -270,21 +270,21 @@
                 </button>
             <?php endif; ?>
 
-            <button type="button"
-                    class="quick-btn"
-                    data-url="https://api.jsdwaltrpl.my.id/api/v1/jadwal"
-                    data-key="clear"
-                    data-method="GET">
-                📅 GET Jadwal - Kelompok 2
-            </button>
+           <button type="button"
+        class="quick-btn"
+        data-url="<?= esc($group2JadwalUrl ?? '') ?>"
+        data-key="clear"
+        data-method="GET">
+    📅 GET Jadwal - Kelompok 2
+</button>
 
             <button type="button"
-                    class="quick-btn"
-                    data-url="https://api.jsdwaltrpl.my.id/api/v1/dosen"
-                    data-key="clear"
-                    data-method="GET">
-                👥 GET Dosen - Kelompok 2
-            </button>
+        class="quick-btn"
+        data-url="<?= esc($group2DosenUrl ?? '') ?>"
+        data-key="clear"
+        data-method="GET">
+    👥 GET Dosen - Kelompok 2
+</button>
 
         </div>
 
@@ -650,13 +650,13 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        const columns = [...new Set(
-            currentTableRows.flatMap(row =>
-                row && typeof row === 'object'
-                    ? Object.keys(row)
-                    : ['value']
-            )
-        ];
+       const columns = [...new Set(
+    currentTableRows.flatMap(row =>
+        row && typeof row === 'object'
+            ? Object.keys(row)
+            : ['value']
+    )
+)];
 
         const totalRows = currentTableRows.length;
         const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
