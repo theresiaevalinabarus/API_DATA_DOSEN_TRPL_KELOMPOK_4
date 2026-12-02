@@ -246,13 +246,13 @@ $group3Url = base_url('matkul_proxy.php?path=matkul');
         // =====================================
 
         $options = [
-            'headers'         => $headers,
-            'http_errors'     => false,
-            'timeout'         => 25,
-            'connect_timeout' => 10,
-            'allow_redirects' => false,
-            'verify'          => true
-        ];
+    'headers'         => $headers,
+    'http_errors'     => false,
+    'timeout'         => 45,
+    'connect_timeout' => 12,
+    'allow_redirects' => false,
+    'verify'          => true
+];
 
         if (
             in_array($method, $bodyMethods, true) &&

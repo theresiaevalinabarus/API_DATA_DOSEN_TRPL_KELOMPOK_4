@@ -1,117 +1,161 @@
+
 <?php
 
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-API-KEY');
 
+// Menangani CORS preflight
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
 
+// =====================================
+// VALIDASI HTTP METHOD
+// =====================================
+
 $allowedMethods = ['GET', 'POST', 'PUT', 'DELETE'];
 
-$method = $_SERVER['REQUEST_METHOD'];
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 
 if (!in_array($method, $allowedMethods, true)) {
     http_response_code(405);
+
     echo json_encode([
-        'status' => false,
+        'status'  => false,
         'message' => 'Metode HTTP tidak diizinkan'
     ]);
+
     exit;
 }
+
+// =====================================
+// VALIDASI ENDPOINT
+// =====================================
 
 $endpoint = $_GET['path'] ?? 'matkul';
 
-// Hanya izinkan endpoint matkul
 if (!preg_match('#^matkul(?:/[a-zA-Z0-9_-]+)*$#', $endpoint)) {
     http_response_code(400);
+
     echo json_encode([
-        'status' => false,
+        'status'  => false,
         'message' => 'Endpoint tidak valid'
     ]);
+
     exit;
 }
 
+// =====================================
+// URL API KELOMPOK 3
+// =====================================
+
 $targetUrl = 'http://siakad-matkul.rf.gd/api/' . $endpoint;
 
-function fetchInfinityFree($url, $method = 'GET', $body = null, $cookie = '')
-{
-    $ch = curl_init($url);
-
-    $headers = ['User-Agent: Mozilla/5.0'];
-
-    if ($cookie !== '') {
-        $headers[] = 'Cookie: __test=' . $cookie;
-    }
-
-    if ($body !== null && $body !== '') {
-        $headers[] = 'Content-Type: application/json';
-    }
-
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CUSTOMREQUEST  => $method,
-        CURLOPT_POSTFIELDS     => $body,
-        CURLOPT_HTTPHEADER     => $headers,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_TIMEOUT        => 30,
-    ]);
-
-    $res = curl_exec($ch);
-    $error = curl_error($ch);
-    curl_close($ch);
-
-    if ($res === false) {
-        return json_encode([
-            'status' => false,
-            'message' => 'Koneksi proxy gagal: ' . $error
-        ]);
-    }
-
-    return $res;
-}
+// =====================================
+// MENGAMBIL BODY REQUEST
+// =====================================
 
 $body = file_get_contents('php://input');
 
-$res = fetchInfinityFree($targetUrl, $method, $body);
+// =====================================
+// FUNGSI REQUEST API
+// =====================================
 
-// Memproses challenge aes.js InfinityFree
-if (strpos($res, 'aes.js') !== false) {
+function fetchMatkulApi(
+    string $url,
+    string $method = 'GET',
+    ?string $body = null
+) {
+    $ch = curl_init($url);
 
-    preg_match_all(
-        '/toNumbers\("([a-f0-9]+)"\)/',
-        $res,
-        $matches
-    );
+    $headers = [
+        'Accept: application/json',
+        'User-Agent: TRPL-API-Explorer/1.0'
+    ];
 
-    if (count($matches[1]) >= 3) {
-
-        $key = hex2bin($matches[1][0]);
-        $iv  = hex2bin($matches[1][1]);
-        $enc = hex2bin($matches[1][2]);
-
-        $dec = openssl_decrypt(
-            $enc,
-            'AES-128-CBC',
-            $key,
-            OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING,
-            $iv
-        );
-
-        if ($dec !== false) {
-            $cookie = bin2hex($dec);
-
-            $res = fetchInfinityFree(
-                $targetUrl . '?i=1',
-                $method,
-                $body,
-                $cookie
-            );
-        }
+    if (
+        in_array($method, ['POST', 'PUT'], true) &&
+        $body !== null &&
+        $body !== ''
+    ) {
+        $headers[] = 'Content-Type: application/json';
     }
+
+    $options = [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CUSTOMREQUEST  => $method,
+        CURLOPT_HTTPHEADER     => $headers,
+
+        // Batas waktu koneksi
+        CURLOPT_CONNECTTIMEOUT => 12,
+
+        // Batas waktu keseluruhan request
+        CURLOPT_TIMEOUT        => 35,
+
+        // Mengikuti redirect dari server tujuan
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS      => 3,
+
+        // Verifikasi SSL tetap aktif
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+
+        // Jangan mengubah hasil error HTTP menjadi error cURL
+        CURLOPT_FAILONERROR    => false,
+    ];
+
+    if (
+        in_array($method, ['POST', 'PUT'], true) &&
+        $body !== null &&
+        $body !== ''
+    ) {
+        $options[CURLOPT_POSTFIELDS] = $body;
+    }
+
+    curl_setopt_array($ch, $options);
+
+    $response = curl_exec($ch);
+    $curlError = curl_error($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+    curl_close($ch);
+
+    if ($response === false) {
+        return [
+            'success' => false,
+            'http_code' => 502,
+            'body' => json_encode([
+                'status'  => false,
+                'message' => 'Koneksi ke API Kelompok 3 gagal.',
+                'detail'  => $curlError
+            ])
+        ];
+    }
+
+    return [
+        'success'   => true,
+        'http_code' => $httpCode,
+        'body'      => $response
+    ];
 }
 
-echo $res;
+// =====================================
+// KIRIM REQUEST KE API KELOMPOK 3
+// =====================================
+
+$result = fetchMatkulApi(
+    $targetUrl,
+    $method,
+    $body
+);
+
+// =====================================
+// RESPONSE
+// =====================================
+
+http_response_code($result['http_code']);
+
+echo $result['body'];
