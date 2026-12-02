@@ -32,45 +32,24 @@ $aktif = count(array_filter($dosenList, function ($item) {
             font-family: 'Inter', sans-serif;
         }
 
-        /* ANIMASI */
         @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateX(-25px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
+            from { opacity: 0; transform: translateX(-25px); }
+            to { opacity: 1; transform: translateX(0); }
         }
 
         @keyframes float {
-            0%, 100% {
-                transform: translateY(0);
-            }
-            50% {
-                transform: translateY(-7px);
-            }
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-7px); }
         }
 
         @keyframes glow {
-            0%, 100% {
-                box-shadow: 0 5px 15px rgba(37,99,235,.15);
-            }
-            50% {
-                box-shadow: 0 8px 25px rgba(37,99,235,.35);
-            }
+            0%, 100% { box-shadow: 0 5px 15px rgba(37,99,235,.15); }
+            50% { box-shadow: 0 8px 25px rgba(37,99,235,.35); }
         }
 
         .sidebar {
@@ -93,6 +72,7 @@ $aktif = count(array_filter($dosenList, function ($item) {
             position: relative;
             overflow: hidden;
             transition: all .3s ease;
+            text-decoration: none;
         }
 
         .menu-link:hover {
@@ -154,23 +134,14 @@ $aktif = count(array_filter($dosenList, function ($item) {
             background: rgba(239,68,68,.15);
         }
 
-        /* KARTU STATISTIK */
         .stat-card {
             animation: fadeIn .7s ease backwards;
             transition: all .3s ease;
         }
 
-        .stat-card:nth-child(1) {
-            animation-delay: .1s;
-        }
-
-        .stat-card:nth-child(2) {
-            animation-delay: .2s;
-        }
-
-        .stat-card:nth-child(3) {
-            animation-delay: .3s;
-        }
+        .stat-card:nth-child(1) { animation-delay: .1s; }
+        .stat-card:nth-child(2) { animation-delay: .2s; }
+        .stat-card:nth-child(3) { animation-delay: .3s; }
 
         .stat-card:hover {
             transform: translateY(-6px);
@@ -189,7 +160,6 @@ $aktif = count(array_filter($dosenList, function ($item) {
             animation: fadeIn .8s ease .2s backwards;
         }
 
-        /* TABEL */
         .table-scroll::-webkit-scrollbar {
             height: 8px;
         }
@@ -245,7 +215,6 @@ $aktif = count(array_filter($dosenList, function ($item) {
             transform: rotate(10deg) scale(1.08);
         }
 
-        /* HEADER */
         .page-header {
             position: relative;
             overflow: hidden;
@@ -271,7 +240,6 @@ $aktif = count(array_filter($dosenList, function ($item) {
             animation: glow 2s ease-in-out infinite;
         }
 
-        /* RESPONSIVE */
         @media (max-width: 768px) {
             .sidebar {
                 width: 75px;
@@ -299,9 +267,7 @@ $aktif = count(array_filter($dosenList, function ($item) {
         }
 
         @media (prefers-reduced-motion: reduce) {
-            *,
-            *::before,
-            *::after {
+            *, *::before, *::after {
                 animation-duration: .01ms !important;
                 animation-iteration-count: 1 !important;
                 transition-duration: .01ms !important;
@@ -347,16 +313,18 @@ $aktif = count(array_filter($dosenList, function ($item) {
                     MENU UTAMA
                 </p>
 
+                <!-- DASHBOARD -->
                 <a href="<?= site_url('dashboard') ?>"
                    class="menu-link flex items-center gap-3 px-4 py-4
                           rounded-xl text-blue-100 mb-2">
 
-                    <span class="text-lg">📊</span>
+                    <span class="text-lg">🏠</span>
                     <span class="sidebar-text text-sm font-semibold">
                         Dashboard
                     </span>
                 </a>
 
+                <!-- DATA DOSEN -->
                 <a href="<?= site_url('dosen') ?>"
                    class="menu-link menu-active flex items-center gap-3
                           px-4 py-4 rounded-xl text-white mb-2">
@@ -364,6 +332,45 @@ $aktif = count(array_filter($dosenList, function ($item) {
                     <span class="text-lg">👨‍🏫</span>
                     <span class="sidebar-text text-sm font-semibold">
                         Data Dosen
+                    </span>
+                </a>
+
+                <!-- MATA KULIAH -->
+                <a href="<?= site_url('api-explorer') ?>?group=3"
+                   class="menu-link flex items-center gap-3 px-4 py-4
+                          rounded-xl text-blue-100 mb-2">
+
+                    <span class="text-lg">📚</span>
+                    <span class="sidebar-text text-sm font-semibold">
+                        Mata Kuliah
+                        <small class="block text-blue-200 text-[10px]">
+                            Kelompok 3
+                        </small>
+                    </span>
+                </a>
+
+                <!-- JADWAL KULIAH -->
+                <a href="<?= site_url('api-explorer') ?>?group=2"
+                   class="menu-link flex items-center gap-3 px-4 py-4
+                          rounded-xl text-blue-100 mb-2">
+
+                    <span class="text-lg">📅</span>
+                    <span class="sidebar-text text-sm font-semibold">
+                        Jadwal Kuliah
+                        <small class="block text-blue-200 text-[10px]">
+                            Kelompok 2
+                        </small>
+                    </span>
+                </a>
+
+                <!-- INTEGRASI API -->
+                <a href="<?= site_url('integrasi') ?>"
+                   class="menu-link flex items-center gap-3 px-4 py-4
+                          rounded-xl text-blue-100 mb-2">
+
+                    <span class="text-lg">🔌</span>
+                    <span class="sidebar-text text-sm font-semibold">
+                        Integrasi API
                     </span>
                 </a>
 
@@ -387,10 +394,7 @@ $aktif = count(array_filter($dosenList, function ($item) {
                    title="Kembali ke halaman utama">
 
                     <span class="action-icon">🏠</span>
-
-                    <span class="sidebar-text">
-                        Kembali ke Home
-                    </span>
+                    <span class="sidebar-text">Kembali ke Home</span>
 
                 </a>
 
@@ -401,10 +405,7 @@ $aktif = count(array_filter($dosenList, function ($item) {
                    onclick="return confirmLogout(event)">
 
                     <span class="action-icon">🚪</span>
-
-                    <span class="sidebar-text">
-                        Logout
-                    </span>
+                    <span class="sidebar-text">Logout</span>
 
                 </a>
 
@@ -415,7 +416,6 @@ $aktif = count(array_filter($dosenList, function ($item) {
 
                 <div class="sidebar-text">
                     <p class="font-bold text-xs">Kelompok 4</p>
-
                     <p class="text-blue-200 text-xs mt-2 leading-5">
                         Teknologi Rekayasa<br>
                         Perangkat Lunak
@@ -917,7 +917,7 @@ $aktif = count(array_filter($dosenList, function ($item) {
         event.preventDefault();
 
         const yakin = confirm(
-            'Apakah kamu yakin ingin keluar dari akun Admin?'
+            'Apakah Anda yakin ingin keluar dari akun Admin?'
         );
 
         if (yakin) {
