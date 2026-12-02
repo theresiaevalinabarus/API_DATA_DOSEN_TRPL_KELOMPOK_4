@@ -14,15 +14,32 @@ class ApiExplorer extends Controller
     {
         $group = (string) $this->request->getGet('group');
 
-       $group2BaseUrl = trim((string) getenv('API_GROUP2_BASE_URL'));
+        // =====================================
+        // URL API KELOMPOK 2
+        // =====================================
 
-$group2Url = $group2BaseUrl !== ''
-    ? rtrim($group2BaseUrl, '/')
-    : '';
+        $group2BaseUrl = trim(
+            (string) env(
+                'API_GROUP2_BASE_URL',
+                'https://api.jsdwaltrpl.my.id/api/v1'
+            )
+        );
 
-$group3Url = base_url('matkul_proxy.php?path=matkul');
+        $group2Url = $group2BaseUrl !== ''
+            ? rtrim($group2BaseUrl, '/')
+            : '';
 
-       $group4Url = site_url('api/dosen');
+        // =====================================
+        // URL API KELOMPOK 3 DAN 4
+        // =====================================
+
+        $group3Url = base_url('matkul_proxy.php?path=matkul');
+
+        $group4Url = site_url('api/dosen');
+
+        // =====================================
+        // PENGATURAN HALAMAN BERDASARKAN GROUP
+        // =====================================
 
         if ($group === '2') {
             $heading = 'Jadwal Kuliah';
@@ -55,9 +72,12 @@ $group3Url = base_url('matkul_proxy.php?path=matkul');
             'subtitle'        => $subtitle,
             'active'          => $active,
             'group'           => $group,
+
+            'group2BaseUrl'   => $group2BaseUrl,
             'group2Url'       => $group2Url,
             'group3Url'       => $group3Url,
             'group4Url'       => $group4Url,
+
             'defaultUrl'      => $defaultUrl,
             'pageDescription' => $pageDescription,
             'apiAvailable'    => $apiAvailable
@@ -135,13 +155,15 @@ $group3Url = base_url('matkul_proxy.php?path=matkul');
         // VALIDASI HOST
         // =====================================
 
-      $configuredHosts = getenv('API_EXPLORER_ALLOWED_HOSTS')
-    ?: 'api-data-dosen-trpl-kelompok-4.hostless.app,api.jsdwaltrpl.my.id';
+        $configuredHosts = env(
+            'API_EXPLORER_ALLOWED_HOSTS',
+            'api-data-dosen-trpl-kelompok-4.hostless.app,api.jsdwaltrpl.my.id'
+        );
 
         $allowedHosts = array_filter(
             array_map(
                 static fn($host) => strtolower(trim($host)),
-                explode(',', $configuredHosts)
+                explode(',', (string) $configuredHosts)
             )
         );
 
@@ -246,13 +268,13 @@ $group3Url = base_url('matkul_proxy.php?path=matkul');
         // =====================================
 
         $options = [
-    'headers'         => $headers,
-    'http_errors'     => false,
-    'timeout'         => 45,
-    'connect_timeout' => 12,
-    'allow_redirects' => false,
-    'verify'          => true
-];
+            'headers'         => $headers,
+            'http_errors'     => false,
+            'timeout'         => 45,
+            'connect_timeout' => 12,
+            'allow_redirects' => false,
+            'verify'          => true
+        ];
 
         if (
             in_array($method, $bodyMethods, true) &&
