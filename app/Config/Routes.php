@@ -47,6 +47,7 @@ $routes->get('api-explorer', 'Api\ApiExplorer::index', [
 $routes->post('api-explorer/send', 'Api\ApiExplorer::send', [
     'filter' => 'auth'
 ]);
+
 // =====================================
 // HALAMAN WEB DATA DOSEN
 // =====================================
@@ -95,6 +96,7 @@ $routes->get('dosen/tambah', 'DosenWeb::create', [
 $routes->post('dosen/simpan', 'DosenWeb::store', [
     'filter' => 'auth'
 ]);
+
 // =====================================
 // HALAMAN WEB INTEGRASI
 // =====================================
@@ -102,79 +104,114 @@ $routes->post('dosen/simpan', 'DosenWeb::store', [
 $routes->get('integrasi', 'Integrasi::index', [
     'filter' => 'auth'
 ]);
+
 // Menghapus dosen (alamat lama dari tombol hapus)
 $routes->post('dosen/hapus/(:num)', 'DosenWeb::delete/$1', [
     'filter' => 'auth'
 ]);
+
 // Direktori Dosen (akses publik tanpa login)
 $routes->get('direktori-dosen', 'DosenWeb::publik');
- // =====================================
- // API DATA DOSEN DAN INTEGRASI
- // =====================================
+
+// =====================================
+// API DATA DOSEN DAN INTEGRASI
+// =====================================
 
 $routes->group('api', [
     'namespace' => 'App\Controllers\Api'
 ], function ($routes) {
-        // =================================
+
+    // =================================
     // API AUTHENTICATION
     // =================================
 
+    // Login untuk mendapatkan Bearer Token
     $routes->post('auth/login', 'AuthApi::login', [
-    'filter' => 'rateLimit:5,60'
-]);
-$routes->get('auth/verify', 'AuthApi::verify', [
-    'filter' => 'apiToken:admin'
-]);
-    
-// CORS Preflight
-$routes->options('dosen', static function () {
-    return service('response')->setStatusCode(204);
-});
+        'filter' => 'rateLimit:5,60'
+    ]);
 
-$routes->options('dosen/(:any)', static function () {
-    return service('response')->setStatusCode(204);
-});
+    // Verifikasi Bearer Token
+    $routes->get('auth/verify', 'AuthApi::verify', [
+        'filter' => 'apiToken'
+    ]);
+
+    // =================================
+    // CORS PREFLIGHT
+    // =================================
+
+    // OPTIONS tidak membutuhkan token
+    $routes->options('dosen', static function () {
+        return service('response')->setStatusCode(204);
+    });
+
+    $routes->options('dosen/(:any)', static function () {
+        return service('response')->setStatusCode(204);
+    });
+
     // =================================
     // API DATA DOSEN
+    // SEMUA WAJIB BEARER TOKEN
     // =================================
 
     // GET
-    $routes->get('cek-koneksi', 'Dosen::cekKoneksi');
-    $routes->get('dosen', 'Dosen::index');
-    $routes->get('dosen/search', 'Dosen::search');
-    $routes->get('dosen/filter', 'Dosen::filter');
-    $routes->get('dosen/(:segment)', 'Dosen::show/$1');
+    $routes->get('cek-koneksi', 'Dosen::cekKoneksi', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('dosen/search', 'Dosen::search', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('dosen/filter', 'Dosen::filter', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('dosen', 'Dosen::index', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('dosen/(:segment)', 'Dosen::show/$1', [
+        'filter' => 'apiToken'
+    ]);
 
     // POST
     $routes->post('dosen', 'Dosen::store', [
-        'filter' => 'apiKey'
+        'filter' => 'apiToken'
     ]);
 
     // PUT
     $routes->put('dosen/(:num)', 'Dosen::update/$1', [
-        'filter' => 'apiKey'
+        'filter' => 'apiToken'
     ]);
 
     // PATCH
     $routes->patch('dosen/(:num)', 'Dosen::update/$1', [
-        'filter' => 'apiKey'
+        'filter' => 'apiToken'
     ]);
 
     // DELETE
     $routes->delete('dosen/(:num)', 'Dosen::delete/$1', [
-        'filter' => 'apiKey'
+        'filter' => 'apiToken'
     ]);
 
     // =================================
     // API INTEGRASI KELOMPOK 4
+    // SEMUA WAJIB BEARER TOKEN
     // =================================
 
     // GET semua data dosen dan mata kuliah
-    $routes->get('integrasi', 'IntegrasiApi::index');
+    $routes->get('integrasi', 'IntegrasiApi::index', [
+        'filter' => 'apiToken'
+    ]);
 
     // GET detail integrasi berdasarkan ID dosen
-    $routes->get('integrasi/dosen/(:num)', 'IntegrasiApi::show/$1');
-    $routes->get('integrasi/cek-jadwal', 'IntegrasiApi::cekJadwal');
+    $routes->get('integrasi/dosen/(:num)', 'IntegrasiApi::show/$1', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('integrasi/cek-jadwal', 'IntegrasiApi::cekJadwal', [
+        'filter' => 'apiToken'
+    ]);
 });
 
 // =====================================
@@ -185,44 +222,91 @@ $routes->group('api/v1', [
     'namespace' => 'App\Controllers\Api'
 ], function ($routes) {
 
+    // =================================
     // AUTHENTICATION
+    // =================================
+
+    // Login untuk mendapatkan Bearer Token
     $routes->post('auth/login', 'AuthApi::login', [
         'filter' => 'rateLimit:5,60'
     ]);
 
+    // Verifikasi Bearer Token
     $routes->get('auth/verify', 'AuthApi::verify', [
-        'filter' => 'apiToken:admin'
+        'filter' => 'apiToken'
     ]);
 
+    // =================================
     // GET DOSEN
-    $routes->get('cek-koneksi', 'Dosen::cekKoneksi');
-    $routes->get('dosen', 'Dosen::index');
-    $routes->get('dosen/search', 'Dosen::search');
-    $routes->get('dosen/filter', 'Dosen::filter');
-    $routes->get('dosen/(:segment)', 'Dosen::show/$1');
+    // SEMUA WAJIB BEARER TOKEN
+    // =================================
 
+    $routes->get('cek-koneksi', 'Dosen::cekKoneksi', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('dosen/search', 'Dosen::search', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('dosen/filter', 'Dosen::filter', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('dosen', 'Dosen::index', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('dosen/(:segment)', 'Dosen::show/$1', [
+        'filter' => 'apiToken'
+    ]);
+
+    // =================================
     // POST DOSEN
+    // =================================
+
     $routes->post('dosen', 'Dosen::store', [
-        'filter' => 'apiKey'
+        'filter' => 'apiToken'
     ]);
 
+    // =================================
     // PUT DOSEN
+    // =================================
+
     $routes->put('dosen/(:num)', 'Dosen::update/$1', [
-        'filter' => 'apiKey'
+        'filter' => 'apiToken'
     ]);
 
+    // =================================
     // PATCH DOSEN
+    // =================================
+
     $routes->patch('dosen/(:num)', 'Dosen::update/$1', [
-        'filter' => 'apiKey'
+        'filter' => 'apiToken'
     ]);
 
+    // =================================
     // DELETE DOSEN
+    // =================================
+
     $routes->delete('dosen/(:num)', 'Dosen::delete/$1', [
-        'filter' => 'apiKey'
+        'filter' => 'apiToken'
     ]);
 
+    // =================================
     // INTEGRASI
-    $routes->get('integrasi', 'IntegrasiApi::index');
-    $routes->get('integrasi/dosen/(:num)', 'IntegrasiApi::show/$1');
-    $routes->get('integrasi/cek-jadwal', 'IntegrasiApi::cekJadwal');
+    // SEMUA WAJIB BEARER TOKEN
+    // =================================
+
+    $routes->get('integrasi', 'IntegrasiApi::index', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('integrasi/dosen/(:num)', 'IntegrasiApi::show/$1', [
+        'filter' => 'apiToken'
+    ]);
+
+    $routes->get('integrasi/cek-jadwal', 'IntegrasiApi::cekJadwal', [
+        'filter' => 'apiToken'
+    ]);
 });
