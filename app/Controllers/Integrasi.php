@@ -29,6 +29,7 @@ class Integrasi extends BaseController
             $data = $this->buildIntegrasiData();
 
             return view('integrasi/index', $data);
+
         } catch (Throwable $e) {
             log_message(
                 'error',
@@ -44,7 +45,7 @@ class Integrasi extends BaseController
     }
 
     /**
-     * Endpoint JSON untuk pembaruan otomatis halaman Integrasi.
+     * Endpoint HTML untuk pembaruan otomatis halaman Integrasi.
      * Dipanggil oleh JavaScript setiap 15 detik.
      */
     public function refresh()
@@ -52,31 +53,37 @@ class Integrasi extends BaseController
         try {
             $data = $this->buildIntegrasiData();
 
-            // Jangan kirim data parsial jika salah satu API gagal.
-            $semuaApiBerhasil =
-                !empty($data['status_api']['dosen_lokal'])
-                && !empty($data['status_api']['matkul'])
-                && !empty($data['status_api']['dosen_api'])
-                && !empty($data['status_api']['pengampu'])
-                && !empty($data['status_api']['jadwal']);
+            // Periksa status seluruh sumber data.
+            $statusApi = $data['status_api'];
 
-            if (!$semuaApiBerhasil) {
+            $semuaSumberBerhasil =
+                !empty($statusApi['dosen_lokal'])
+                && !empty($statusApi['matkul'])
+                && !empty($statusApi['dosen_api'])
+                && !empty($statusApi['pengampu'])
+                && !empty($statusApi['jadwal']);
+
+            // Jika salah satu API gagal, jangan mengganti data
+            // yang sedang ditampilkan dengan data yang tidak lengkap.
+            if (!$semuaSumberBerhasil) {
+                log_message(
+                    'warning',
+                    'Refresh integrasi gagal: sebagian sumber API tidak tersedia.'
+                );
+
                 return $this->response
                     ->setStatusCode(503)
-                    ->setJSON([
-                        'success' => false,
-                        'message' => 'Sebagian sumber API sedang tidak tersedia. Data sebelumnya dipertahankan.',
-                        'status_api' => $data['status_api'],
-                        'diagnostik' => $data['diagnostik'],
-                    ]);
+                    ->setBody(
+                        'Sebagian sumber data sedang tidak tersedia. '
+                        . 'Data sebelumnya tetap ditampilkan.'
+                    );
             }
 
-            return $this->response->setJSON([
-                'success' => true,
-                'message' => 'Data integrasi berhasil diperbarui.',
-                'data' => $data,
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
+            // Kembalikan HTML agar bisa dibaca oleh DOMParser.
+            return $this->response
+                ->setContentType('text/html')
+                ->setBody(view('integrasi/index', $data));
+
         } catch (Throwable $e) {
             log_message(
                 'error',
@@ -85,10 +92,7 @@ class Integrasi extends BaseController
 
             return $this->response
                 ->setStatusCode(500)
-                ->setJSON([
-                    'success' => false,
-                    'message' => 'Gagal memperbarui data integrasi.',
-                ]);
+                ->setBody('Gagal memperbarui data integrasi.');
         }
     }
 
@@ -169,7 +173,7 @@ class Integrasi extends BaseController
 
             $idPengampu = $jadwal['id_pengampu'] ?? null;
 
-            if ($idPengampu !== null) {
+            if ($idPengampu !== null && $idPengampu !== '') {
                 $indeksJadwal[(string) $idPengampu][] = $jadwal;
             }
         }
@@ -237,7 +241,9 @@ class Integrasi extends BaseController
                     $dataMatkul === null
                     && $kodeMatkulAsli !== ''
                 ) {
-                    $dataMatkul = $indeksMatkulKode[$kodeMatkulAsli] ?? null;
+                    $dataMatkul = $indeksMatkulKode[
+                        $kodeMatkulAsli
+                    ] ?? null;
                 }
 
                 // Jika kode tidak cocok, gunakan nama.
@@ -247,7 +253,9 @@ class Integrasi extends BaseController
                     );
 
                     if ($namaMatkulNormal !== '') {
-                        $dataMatkul = $indeksMatkulNama[$namaMatkulNormal] ?? null;
+                        $dataMatkul = $indeksMatkulNama[
+                            $namaMatkulNormal
+                        ] ?? null;
                     }
                 }
 
@@ -267,7 +275,7 @@ class Integrasi extends BaseController
                 // 8. Ambil jadwal berdasarkan id_pengampu.
                 $jadwalPengampu = [];
 
-                if ($idPengampu !== null) {
+                if ($idPengampu !== null && $idPengampu !== '') {
                     $jadwalPengampu = $indeksJadwal[
                         (string) $idPengampu
                     ] ?? [];
@@ -298,7 +306,9 @@ class Integrasi extends BaseController
                         $idMatkulJadwal !== ''
                         && isset($indeksMatkulId[$idMatkulJadwal])
                     ) {
-                        $dataMatkulJadwal = $indeksMatkulId[$idMatkulJadwal];
+                        $dataMatkulJadwal = $indeksMatkulId[
+                            $idMatkulJadwal
+                        ];
                     } else {
                         $dataMatkulJadwal = $dataMatkul;
                     }
@@ -379,7 +389,7 @@ class Integrasi extends BaseController
             'jadwal' => !empty($jadwalResponse['status']),
         ];
 
-        // 13. Data yang dikirim ke view dan endpoint JSON.
+        // 13. Data yang dikirim ke view.
         return [
             'title' => 'Integrasi API',
             'hasil_integrasi' => $hasilIntegrasi,
