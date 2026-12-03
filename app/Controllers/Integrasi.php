@@ -23,30 +23,35 @@ class Integrasi extends BaseController
     public function index()
     {
         try {
-            // 1. Ambil seluruh dosen dari database lokal
+            // 1. Ambil seluruh data dosen dari database lokal
             $dosenLokal = $this->dosenModel
                 ->orderBy('nama', 'ASC')
                 ->findAll();
 
-            // 2. Ambil data dari API kelompok lain
+            // 2. Ambil data dari API Kelompok 2 dan Kelompok 3
             $matkulResponse = $this->matkulApiClient->getMataKuliah();
+
             $dosenApiResponse = $this->jadwalApiClient->getDosen();
+
             $pengampuResponse = $this->jadwalApiClient->getPengampu();
+
             $jadwalResponse = $this->jadwalApiClient->getJadwal();
 
+            // 3. Ambil data hasil respons API
             $matkulData = $matkulResponse['data'] ?? [];
             $dosenApiData = $dosenApiResponse['data'] ?? [];
             $pengampuData = $pengampuResponse['data'] ?? [];
             $jadwalData = $jadwalResponse['data'] ?? [];
 
-            // Pastikan data berbentuk array
+            // Pastikan seluruh data berbentuk array
             $matkulData = is_array($matkulData) ? $matkulData : [];
             $dosenApiData = is_array($dosenApiData) ? $dosenApiData : [];
             $pengampuData = is_array($pengampuData) ? $pengampuData : [];
             $jadwalData = is_array($jadwalData) ? $jadwalData : [];
 
-            // 3. Buat indeks mata kuliah Kelompok 3
-            // Indeks berdasarkan kode dan nama mata kuliah
+            // 4. Buat indeks mata kuliah Kelompok 3
+            // Prioritas pencocokan: ID, kode, kemudian nama
+            $indeksMatkulId = [];
             $indeksMatkulKode = [];
             $indeksMatkulNama = [];
 
@@ -55,6 +60,10 @@ class Integrasi extends BaseController
                     continue;
                 }
 
+                $idMatkul = trim((string) (
+                    $matkul['id'] ?? ''
+                ));
+
                 $kodeMatkul = strtoupper(trim((string) (
                     $matkul['kode_matkul']
                     ?? $matkul['kode']
@@ -62,11 +71,17 @@ class Integrasi extends BaseController
                 )));
 
                 $namaMatkul = $this->normalisasiNama(
-                    $matkul['nama_matkul']
-                    ?? $matkul['nama']
-                    ?? $matkul['mata_kuliah']
-                    ?? ''
+                    (string) (
+                        $matkul['nama_matkul']
+                        ?? $matkul['nama']
+                        ?? $matkul['mata_kuliah']
+                        ?? ''
+                    )
                 );
+
+                if ($idMatkul !== '') {
+                    $indeksMatkulId[$idMatkul] = $matkul;
+                }
 
                 if ($kodeMatkul !== '') {
                     $indeksMatkulKode[$kodeMatkul] = $matkul;
@@ -77,7 +92,7 @@ class Integrasi extends BaseController
                 }
             }
 
-            // 4. Buat indeks jadwal berdasarkan id_pengampu
+            // 5. Buat indeks jadwal berdasarkan id_pengampu
             $indeksJadwal = [];
 
             foreach ($jadwalData as $jadwal) {
@@ -92,24 +107,26 @@ class Integrasi extends BaseController
                 }
             }
 
-            // 5. Gabungkan seluruh data dosen dengan data API
+            // 6. Gabungkan data dosen lokal dengan API
             $hasilIntegrasi = [];
 
             foreach ($dosenLokal as $dosen) {
-                $kodeDosen = strtoupper(
-                    trim($dosen['kode_dosen'] ?? '')
-                );
+
+                $kodeDosen = strtoupper(trim(
+                    (string) ($dosen['kode_dosen'] ?? '')
+                ));
 
                 $pengampuDosen = [];
 
+                // Cari pengampu berdasarkan kode dosen
                 foreach ($pengampuData as $pengampu) {
                     if (!is_array($pengampu)) {
                         continue;
                     }
 
-                    $kodePengampu = strtoupper(
-                        trim($pengampu['kode_dosen'] ?? '')
-                    );
+                    $kodePengampu = strtoupper(trim(
+                        (string) ($pengampu['kode_dosen'] ?? '')
+                    ));
 
                     if (
                         $kodeDosen !== ''
@@ -122,9 +139,16 @@ class Integrasi extends BaseController
                 $daftarMatkul = [];
                 $daftarJadwal = [];
 
+                // 7. Proses setiap mata kuliah yang diampu dosen
                 foreach ($pengampuDosen as $pengampu) {
 
-                    // Nama dan kode dari data pengampu Kelompok 2
+                    $idPengampu = $pengampu['id_pengampu'] ?? null;
+
+                    // Ambil ID mata kuliah dari API Pengampu
+                    $idMatkulPengampu = trim((string) (
+                        $pengampu['id_matkul'] ?? ''
+                    ));
+
                     $namaMatkulAsli = $pengampu['nama_matkul']
                         ?? $pengampu['nama']
                         ?? '';
@@ -135,50 +159,65 @@ class Integrasi extends BaseController
                         ?? ''
                     )));
 
-                    $namaMatkulNormal = $this->normalisasiNama(
-                        $namaMatkulAsli
-                    );
-
-                    // 6. Cocokkan berdasarkan kode terlebih dahulu
+                    // Cocokkan berdasarkan ID mata kuliah
                     $dataMatkul = null;
 
                     if (
-                        $kodeMatkulAsli !== ''
-                        && isset($indeksMatkulKode[$kodeMatkulAsli])
+                        $idMatkulPengampu !== ''
+                        && isset($indeksMatkulId[$idMatkulPengampu])
                     ) {
-                        $dataMatkul = $indeksMatkulKode[$kodeMatkulAsli];
+                        $dataMatkul = $indeksMatkulId[
+                            $idMatkulPengampu
+                        ];
                     }
 
-                    // Jika kode tidak cocok, coba berdasarkan nama
+                    // Jika ID tidak cocok, gunakan kode
                     if (
                         $dataMatkul === null
-                        && $namaMatkulNormal !== ''
+                        && $kodeMatkulAsli !== ''
                     ) {
-                        $dataMatkul = $indeksMatkulNama[
-                            $namaMatkulNormal
+                        $dataMatkul = $indeksMatkulKode[
+                            $kodeMatkulAsli
                         ] ?? null;
                     }
 
-                    // Nama terbaru dari API Kelompok 3
-                    // Jika tidak ditemukan, gunakan nama pengampu
-                    $namaMatkulTampil = $dataMatkul['nama_matkul']
+                    // Jika kode tidak cocok, gunakan nama
+                    if ($dataMatkul === null) {
+                        $namaMatkulNormal = $this->normalisasiNama(
+                            (string) $namaMatkulAsli
+                        );
+
+                        if ($namaMatkulNormal !== '') {
+                            $dataMatkul = $indeksMatkulNama[
+                                $namaMatkulNormal
+                            ] ?? null;
+                        }
+                    }
+
+                    // Gunakan data terbaru dari API Kelompok 3
+                    $namaMatkulTampil = (
+                        $dataMatkul['nama_matkul']
                         ?? $dataMatkul['nama']
                         ?? $dataMatkul['mata_kuliah']
                         ?? $namaMatkulAsli
-                        ?: '-';
+                    ) ?: '-';
 
-                    $kodeMatkulTampil = $dataMatkul['kode_matkul']
+                    $kodeMatkulTampil = (
+                        $dataMatkul['kode_matkul']
                         ?? $dataMatkul['kode']
                         ?? $kodeMatkulAsli
-                        ?: '-';
+                    ) ?: '-';
 
-                    $idPengampu = $pengampu['id_pengampu'] ?? null;
+                    // 8. Ambil jadwal berdasarkan id_pengampu
+                    $jadwalPengampu = [];
 
-                    $jadwalPengampu = $idPengampu !== null
-                        ? ($indeksJadwal[(string) $idPengampu] ?? [])
-                        : [];
+                    if ($idPengampu !== null) {
+                        $jadwalPengampu = $indeksJadwal[
+                            (string) $idPengampu
+                        ] ?? [];
+                    }
 
-                    // 7. Simpan data mata kuliah
+                    // Simpan data mata kuliah
                     $daftarMatkul[] = [
                         'id_pengampu' => $idPengampu,
                         'nama_matkul' => $namaMatkulTampil,
@@ -191,51 +230,106 @@ class Integrasi extends BaseController
                         'jumlah_jadwal' => count($jadwalPengampu),
                     ];
 
-                    // 8. Gabungkan data jadwal
+                    // 9. Gabungkan data jadwal Kelompok 2
                     foreach ($jadwalPengampu as $jadwal) {
+
+                        // ID mata kuliah dari data jadwal
+                        $idMatkulJadwal = trim((string) (
+                            $jadwal['id_matkul']
+                            ?? $idMatkulPengampu
+                        ));
+
+                        // Cocokkan kembali dengan API Kelompok 3
+                        $dataMatkulJadwal = null;
+
+                        if (
+                            $idMatkulJadwal !== ''
+                            && isset($indeksMatkulId[$idMatkulJadwal])
+                        ) {
+                            $dataMatkulJadwal = $indeksMatkulId[
+                                $idMatkulJadwal
+                            ];
+                        } else {
+                            $dataMatkulJadwal = $dataMatkul;
+                        }
+
+                        // Nama dan kode terbaru
+                        $namaMatkulJadwal = (
+                            $dataMatkulJadwal['nama_matkul']
+                            ?? $dataMatkulJadwal['nama']
+                            ?? $dataMatkulJadwal['mata_kuliah']
+                            ?? $jadwal['nama_matkul']
+                            ?? $namaMatkulTampil
+                        ) ?: '-';
+
+                        $kodeMatkulJadwal = (
+                            $dataMatkulJadwal['kode_matkul']
+                            ?? $dataMatkulJadwal['kode']
+                            ?? $jadwal['kode_matkul']
+                            ?? $kodeMatkulTampil
+                        ) ?: '-';
+
                         $daftarJadwal[] = [
-                            'nama_matkul' => $namaMatkulTampil,
-                            'kode_matkul' => $kodeMatkulTampil,
+                            'nama_matkul' => $namaMatkulJadwal,
+                            'kode_matkul' => $kodeMatkulJadwal,
+
                             'nama_kelas' => $jadwal['nama_kelas']
                                 ?? $pengampu['nama_kelas']
                                 ?? '-',
+
                             'semester' => $jadwal['semester_kuliah']
                                 ?? $pengampu['semester_kuliah']
                                 ?? $pengampu['semester']
                                 ?? '-',
+
                             'hari' => $jadwal['hari'] ?? '-',
+
                             'jam_mulai' => $jadwal['jam_mulai'] ?? '-',
+
                             'jam_selesai' => $jadwal['jam_selesai'] ?? '-',
+
                             'ruangan' => $jadwal['kode_ruang']
                                 ?? $jadwal['nama_ruang']
                                 ?? '-',
-                            'status_jadwal' => $jadwal['status_jadwal'] ?? '-',
+
+                            'status_jadwal' => $jadwal['status_jadwal']
+                                ?? '-',
                         ];
                     }
                 }
 
+                // 10. Simpan hasil integrasi dosen
                 $hasilIntegrasi[] = [
                     'id_dosen' => $dosen['id_dosen'] ?? null,
+
                     'kode_dosen' => $kodeDosen ?: '-',
+
                     'nama' => $dosen['nama'] ?? '-',
+
                     'nip' => $dosen['nip'] ?? '-',
+
                     'jumlah_matkul' => count($daftarMatkul),
+
                     'jumlah_jadwal' => count($daftarJadwal),
+
                     'mata_kuliah' => $daftarMatkul,
+
                     'jadwal' => $daftarJadwal,
+
                     'status' => count($daftarMatkul) > 0
                         ? 'Ditemukan'
                         : 'Belum ditemukan',
                 ];
             }
 
-            // 9. Hitung statistik
+            // 11. Hitung statistik integrasi
             $totalDosen = count($hasilIntegrasi);
             $dosenDitemukan = 0;
             $totalPengajaran = 0;
             $totalJadwal = 0;
 
             foreach ($hasilIntegrasi as $item) {
+
                 if ($item['jumlah_matkul'] > 0) {
                     $dosenDitemukan++;
                 }
@@ -244,7 +338,7 @@ class Integrasi extends BaseController
                 $totalJadwal += $item['jumlah_jadwal'];
             }
 
-            // 10. Status koneksi API
+            // 12. Status koneksi API
             $statusApi = [
                 'dosen_lokal' => true,
                 'matkul' => !empty($matkulResponse['status']),
@@ -253,23 +347,33 @@ class Integrasi extends BaseController
                 'jadwal' => !empty($jadwalResponse['status']),
             ];
 
-            // 11. Data untuk halaman view
+            // 13. Siapkan data untuk halaman Integrasi
             $data = [
                 'title' => 'Integrasi API',
+
                 'hasil_integrasi' => $hasilIntegrasi,
 
                 'total_dosen' => $totalDosen,
+
                 'dosen_ditemukan' => $dosenDitemukan,
-                'dosen_belum_ditemukan' => $totalDosen - $dosenDitemukan,
+
+                'dosen_belum_ditemukan' => (
+                    $totalDosen - $dosenDitemukan
+                ),
+
                 'total_pengajaran' => $totalPengajaran,
+
                 'total_jadwal' => $totalJadwal,
 
                 'total_matkul_api' => $matkulResponse['total']
                     ?? count($matkulData),
+
                 'total_dosen_api' => $dosenApiResponse['total']
                     ?? count($dosenApiData),
+
                 'total_pengampu_api' => $pengampuResponse['total']
                     ?? count($pengampuData),
+
                 'total_jadwal_api' => $jadwalResponse['total']
                     ?? count($jadwalData),
 
@@ -277,8 +381,11 @@ class Integrasi extends BaseController
 
                 'diagnostik' => [
                     'matkul' => $matkulResponse['message'] ?? '-',
+
                     'dosen' => $dosenApiResponse['message'] ?? '-',
+
                     'pengampu' => $pengampuResponse['message'] ?? '-',
+
                     'jadwal' => $jadwalResponse['message'] ?? '-',
                 ],
             ];
@@ -286,6 +393,7 @@ class Integrasi extends BaseController
             return view('integrasi/index', $data);
 
         } catch (Throwable $e) {
+
             log_message(
                 'error',
                 'Gagal memuat halaman integrasi: ' . $e->getMessage()
@@ -293,15 +401,19 @@ class Integrasi extends BaseController
 
             return view('errors/html/error_exception', [
                 'title' => 'Kesalahan Integrasi',
+
                 'message' => 'Terjadi kesalahan saat mengambil data integrasi.',
+
                 'exception' => $e,
             ]);
         }
     }
 
+    // 14. Normalisasi nama mata kuliah
     private function normalisasiNama(string $nama): string
     {
         $nama = trim($nama);
+
         $nama = preg_replace('/\s+/', ' ', $nama);
 
         return mb_strtolower($nama);
