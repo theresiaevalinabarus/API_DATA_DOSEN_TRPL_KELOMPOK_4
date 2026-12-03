@@ -50,7 +50,7 @@ if (!preg_match('#^matkul(?:/[a-zA-Z0-9_-]+)*$#', $endpoint)) {
 // URL API KELOMPOK 3
 // =====================================
 
-$targetUrl = 'http://siakad-matkul.rf.gd/api/' . $endpoint;
+$targetUrl = 'https://api-matkul-trpl.rakashahdy.workers.dev/api/' . $endpoint;
 
 // =====================================
 // MENGAMBIL BODY REQUEST
