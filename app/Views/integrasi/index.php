@@ -1,4 +1,3 @@
-
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
@@ -31,6 +30,13 @@
         margin: 0;
     }
 
+    .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
     .header-label {
         display: inline-flex;
         align-items: center;
@@ -41,6 +47,52 @@
         border-radius: 30px;
         font-size: 12px;
         font-weight: 700;
+    }
+
+    .live-label {
+        background: #e5f8ed;
+        color: #198754;
+    }
+
+    .live-label.offline {
+        background: #fff0f0;
+        color: #d34545;
+    }
+
+    .live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+        display: inline-block;
+    }
+
+    .refresh-button {
+        border: 0;
+        border-radius: 9px;
+        background: #2878c7;
+        color: #fff;
+        padding: 9px 14px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: .2s;
+    }
+
+    .refresh-button:hover {
+        background: #1d609f;
+    }
+
+    .refresh-button:disabled {
+        opacity: .6;
+        cursor: not-allowed;
+    }
+
+    .refresh-info {
+        color: #8290a4;
+        font-size: 11px;
+        width: 100%;
+        text-align: right;
     }
 
     .integrasi-stats {
@@ -414,6 +466,7 @@
         .api-status-grid { grid-template-columns: repeat(2, 1fr); }
         .panel { padding: 14px; }
         .integrasi-header h2 { font-size: 21px; }
+        .refresh-info { text-align: left; }
     }
 </style>
 
@@ -426,8 +479,23 @@
             <p>Monitoring dan pencocokan data dosen, mata kuliah, serta jadwal perkuliahan.</p>
         </div>
 
-        <div class="header-label">
-            <span>●</span> Sistem Integrasi Data
+        <div class="header-actions">
+            <span class="header-label live-label" id="integrasiLiveStatus">
+                <span class="live-dot"></span>
+                <span id="liveStatusText">Live</span>
+            </span>
+
+            <button
+                type="button"
+                class="refresh-button"
+                id="btnRefreshIntegrasi"
+            >
+                ↻ Sinkronkan Sekarang
+            </button>
+
+            <span class="refresh-info" id="lastUpdated">
+                Belum ada pembaruan
+            </span>
         </div>
     </div>
 
@@ -478,7 +546,6 @@
         </div>
 
         <div class="api-status-grid">
-
             <?php
             $apiLabels = [
                 'dosen_lokal' => 'Database Dosen Lokal',
@@ -506,7 +573,6 @@
                     <?php endif; ?>
                 </div>
             <?php endforeach; ?>
-
         </div>
 
         <div class="api-footnote">
@@ -515,7 +581,7 @@
         </div>
     </div>
 
-    <!-- DAFTAR DOSEN -->
+    <!-- DATA INTEGRASI DOSEN -->
     <div class="panel">
 
         <div class="panel-heading">
@@ -546,13 +612,13 @@
             </span>
         </div>
 
-        <!-- KARTU DOSEN -->
+        <!-- DAFTAR KARTU DOSEN -->
         <div id="lecturerList">
 
             <?php foreach ($hasil_integrasi as $index => $dosen): ?>
 
                 <?php
-                $kataNama = preg_split('/\s+/', trim($dosen['nama']));
+                $kataNama = preg_split('/\s+/', trim($dosen['nama'] ?? ''));
                 $inisial = '';
 
                 foreach (array_slice($kataNama, 0, 2) as $kata) {
@@ -565,7 +631,7 @@
                     ($dosen['nip'] ?? '')
                 );
 
-                foreach ($dosen['mata_kuliah'] as $matkul) {
+                foreach (($dosen['mata_kuliah'] ?? []) as $matkul) {
                     $kataCari .= ' ' . strtolower(
                         ($matkul['nama_matkul'] ?? '') . ' ' .
                         ($matkul['kode_matkul'] ?? '') . ' ' .
@@ -573,7 +639,7 @@
                     );
                 }
 
-                foreach ($dosen['jadwal'] as $jadwal) {
+                foreach (($dosen['jadwal'] ?? []) as $jadwal) {
                     $kataCari .= ' ' . strtolower(
                         ($jadwal['hari'] ?? '') . ' ' .
                         ($jadwal['ruangan'] ?? '') . ' ' .
@@ -595,11 +661,11 @@
                             </div>
 
                             <div>
-                                <h6><?= esc($dosen['nama']) ?></h6>
+                                <h6><?= esc($dosen['nama'] ?? '-') ?></h6>
                                 <small>
-                                    <?= esc($dosen['kode_dosen']) ?>
+                                    <?= esc($dosen['kode_dosen'] ?? '-') ?>
                                     &nbsp;•&nbsp;
-                                    NIP: <?= esc($dosen['nip']) ?>
+                                    NIP: <?= esc($dosen['nip'] ?? '-') ?>
                                 </small>
                             </div>
                         </div>
@@ -607,14 +673,14 @@
                         <div class="lecturer-meta">
 
                             <span class="meta-chip">
-                                <?= number_format($dosen['jumlah_matkul']) ?> Mata Kuliah
+                                <?= number_format($dosen['jumlah_matkul'] ?? 0) ?> Mata Kuliah
                             </span>
 
                             <span class="meta-chip">
-                                <?= number_format($dosen['jumlah_jadwal']) ?> Jadwal
+                                <?= number_format($dosen['jumlah_jadwal'] ?? 0) ?> Jadwal
                             </span>
 
-                            <?php if ($dosen['status'] === 'Ditemukan'): ?>
+                            <?php if (($dosen['status'] ?? '') === 'Ditemukan'): ?>
                                 <span class="found-badge">✓ Ditemukan</span>
                             <?php else: ?>
                                 <span class="not-found-badge">Belum ditemukan</span>
@@ -627,7 +693,9 @@
 
                         <?php if (!empty($dosen['jadwal'])): ?>
 
-                            <h6 class="detail-title">Detail Mata Kuliah dan Jadwal Mengajar</h6>
+                            <h6 class="detail-title">
+                                Detail Mata Kuliah dan Jadwal Mengajar
+                            </h6>
 
                             <div class="table-responsive">
                                 <table class="schedule-table">
@@ -650,26 +718,26 @@
                                                 <td><?= $nomor + 1 ?></td>
 
                                                 <td class="course-name">
-                                                    <?= esc($jadwal['nama_matkul']) ?>
+                                                    <?= esc($jadwal['nama_matkul'] ?? '-') ?>
                                                 </td>
 
-                                                <td><?= esc($jadwal['kode_matkul']) ?></td>
+                                                <td><?= esc($jadwal['kode_matkul'] ?? '-') ?></td>
 
-                                                <td><?= esc($jadwal['nama_kelas']) ?></td>
+                                                <td><?= esc($jadwal['nama_kelas'] ?? '-') ?></td>
 
-                                                <td><?= esc($jadwal['semester']) ?></td>
+                                                <td><?= esc($jadwal['semester'] ?? '-') ?></td>
 
-                                                <td><?= esc($jadwal['hari']) ?></td>
+                                                <td><?= esc($jadwal['hari'] ?? '-') ?></td>
 
                                                 <td>
-                                                    <?= esc($jadwal['jam_mulai']) ?>
+                                                    <?= esc($jadwal['jam_mulai'] ?? '-') ?>
                                                     -
-                                                    <?= esc($jadwal['jam_selesai']) ?>
+                                                    <?= esc($jadwal['jam_selesai'] ?? '-') ?>
                                                 </td>
 
                                                 <td>
                                                     <span class="room-chip">
-                                                        <?= esc($jadwal['ruangan']) ?>
+                                                        <?= esc($jadwal['ruangan'] ?? '-') ?>
                                                     </span>
                                                 </td>
                                             </tr>
@@ -701,19 +769,19 @@
                                                 <td><?= $nomor + 1 ?></td>
 
                                                 <td class="course-name">
-                                                    <?= esc($matkul['nama_matkul']) ?>
+                                                    <?= esc($matkul['nama_matkul'] ?? '-') ?>
                                                 </td>
 
-                                                <td><?= esc($matkul['kode_matkul']) ?></td>
+                                                <td><?= esc($matkul['kode_matkul'] ?? '-') ?></td>
 
-                                                <td><?= esc($matkul['nama_kelas']) ?></td>
+                                                <td><?= esc($matkul['nama_kelas'] ?? '-') ?></td>
 
-                                                <td><?= esc($matkul['semester']) ?></td>
+                                                <td><?= esc($matkul['semester'] ?? '-') ?></td>
 
                                                 <td>
-                                                    <?php if ($matkul['jumlah_jadwal'] > 0): ?>
+                                                    <?php if (($matkul['jumlah_jadwal'] ?? 0) > 0): ?>
                                                         <span class="status-pill status-online">
-                                                            <?= $matkul['jumlah_jadwal'] ?> Jadwal
+                                                            <?= number_format($matkul['jumlah_jadwal']) ?> Jadwal
                                                         </span>
                                                     <?php else: ?>
                                                         <span class="status-pill status-offline">
@@ -752,7 +820,7 @@
 
     </div>
 
-    <!-- INFORMASI SUMBER DATA -->
+    <!-- RINGKASAN SUMBER DATA -->
     <div class="panel">
         <div class="panel-heading">
             <div>
@@ -775,7 +843,9 @@
                     <tr>
                         <td>Database Dosen Lokal</td>
                         <td><?= number_format($total_dosen) ?></td>
-                        <td><span class="status-pill status-online">Aktif</span></td>
+                        <td>
+                            <span class="status-pill status-online">Aktif</span>
+                        </td>
                     </tr>
 
                     <tr>
@@ -826,20 +896,83 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const searchInput = document.getElementById('searchIntegrasi');
-    const lecturerCards = document.querySelectorAll('.lecturer-card');
-    const resultCount = document.getElementById('resultCount');
-    const noResult = document.getElementById('noResult');
+    const refreshUrl = <?= json_encode(site_url('integrasi/refresh')) ?>;
+    const refreshInterval = 15000;
+
+    let isRefreshing = false;
+    let refreshTimer = null;
+
+    const pageSelector = '.integrasi-page';
+
+    function getElements() {
+        return {
+            page: document.querySelector(pageSelector),
+            button: document.getElementById('btnRefreshIntegrasi'),
+            liveStatus: document.getElementById('integrasiLiveStatus'),
+            liveText: document.getElementById('liveStatusText'),
+            lastUpdated: document.getElementById('lastUpdated')
+        };
+    }
+
+    function setLiveStatus(status, message) {
+        const elements = getElements();
+
+        if (!elements.liveStatus || !elements.liveText) {
+            return;
+        }
+
+        elements.liveStatus.classList.remove('offline');
+
+        if (status === 'error') {
+            elements.liveStatus.classList.add('offline');
+            elements.liveText.textContent = 'Koneksi bermasalah';
+        } else if (status === 'loading') {
+            elements.liveText.textContent = 'Memperbarui...';
+        } else {
+            elements.liveText.textContent = 'Live';
+        }
+
+        if (message && elements.lastUpdated) {
+            elements.lastUpdated.textContent = message;
+        }
+    }
+
+    function updateLastUpdated() {
+        const elements = getElements();
+
+        if (!elements.lastUpdated) {
+            return;
+        }
+
+        const now = new Date();
+
+        elements.lastUpdated.textContent =
+            'Terakhir diperbarui: ' +
+            now.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+    }
 
     function filterLecturers() {
-        const keyword = searchInput.value
-            .toLowerCase()
-            .trim();
+        const searchInput = document.getElementById('searchIntegrasi');
+        const cards = document.querySelectorAll('.lecturer-card');
+        const resultCount = document.getElementById('resultCount');
+        const noResult = document.getElementById('noResult');
 
+        if (!searchInput || !resultCount || !noResult) {
+            return;
+        }
+
+        const keyword = searchInput.value.toLowerCase().trim();
         let visibleCount = 0;
 
-        lecturerCards.forEach(function (card) {
-            const searchableText = card.dataset.search || '';
+        cards.forEach(function (card) {
+            const searchableText = (
+                card.dataset.search || ''
+            ).toLowerCase();
+
             const isMatch = searchableText.includes(keyword);
 
             card.style.display = isMatch ? '' : 'none';
@@ -850,14 +983,181 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         resultCount.textContent =
-            'Menampilkan ' + visibleCount + ' dari ' +
-            lecturerCards.length + ' dosen';
+            'Menampilkan ' + visibleCount +
+            ' dari ' + cards.length + ' dosen';
 
         noResult.style.display =
             visibleCount === 0 ? 'block' : 'none';
     }
 
-    searchInput.addEventListener('input', filterLecturers);
+    async function refreshIntegrasi(manual = false) {
+        if (isRefreshing) {
+            return;
+        }
+
+        if (!navigator.onLine) {
+            setLiveStatus(
+                'error',
+                'Perangkat sedang tidak terhubung ke internet.'
+            );
+            return;
+        }
+
+        isRefreshing = true;
+
+        const elements = getElements();
+        const button = elements.button;
+
+        const searchInput = document.getElementById('searchIntegrasi');
+        const searchValue = searchInput ? searchInput.value : '';
+
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Memperbarui...';
+        }
+
+        setLiveStatus('loading');
+
+        try {
+            const response = await fetch(refreshUrl, {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/html'
+                },
+                cache: 'no-store',
+                credentials: 'same-origin'
+            });
+
+            if (!response.ok) {
+                const errorMessage = await response.text();
+
+                throw new Error(
+                    errorMessage || 'Gagal mengambil data terbaru.'
+                );
+            }
+
+            const html = await response.text();
+            const parser = new DOMParser();
+            const documentBaru = parser.parseFromString(
+                html,
+                'text/html'
+            );
+
+            const halamanBaru = documentBaru.querySelector(
+                pageSelector
+            );
+
+            const halamanLama = document.querySelector(
+                pageSelector
+            );
+
+            if (!halamanBaru || !halamanLama) {
+                throw new Error(
+                    'Struktur halaman Integrasi API tidak ditemukan.'
+                );
+            }
+
+            // Ganti isi halaman dengan hasil terbaru.
+            // Layout utama dan sidebar di luar halaman ini tidak diubah.
+            halamanLama.innerHTML = halamanBaru.innerHTML;
+
+            // Pulihkan kata pencarian setelah data diganti.
+            const inputBaru = document.getElementById(
+                'searchIntegrasi'
+            );
+
+            if (inputBaru) {
+                inputBaru.value = searchValue;
+            }
+
+            filterLecturers();
+            updateLastUpdated();
+            setLiveStatus('success');
+
+        } catch (error) {
+            console.error('Refresh Integrasi API:', error);
+
+            setLiveStatus(
+                'error',
+                'Pembaruan gagal. Data sebelumnya tetap ditampilkan.'
+            );
+
+            if (manual) {
+                alert(
+                    'Gagal memperbarui data Integrasi API.\n\n' +
+                    error.message +
+                    '\n\nData sebelumnya tetap ditampilkan.'
+                );
+            }
+
+        } finally {
+            isRefreshing = false;
+
+            const buttonTerbaru = document.getElementById(
+                'btnRefreshIntegrasi'
+            );
+
+            if (buttonTerbaru) {
+                buttonTerbaru.disabled = false;
+                buttonTerbaru.textContent = '↻ Sinkronkan Sekarang';
+            }
+        }
+    }
+
+    // Pencarian tetap berjalan setelah refresh.
+    document.addEventListener('input', function (event) {
+        if (event.target && event.target.id === 'searchIntegrasi') {
+            filterLecturers();
+        }
+    });
+
+    // Tombol sinkronisasi manual.
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest(
+            '#btnRefreshIntegrasi'
+        );
+
+        if (button) {
+            event.preventDefault();
+            refreshIntegrasi(true);
+        }
+    });
+
+    // Refresh otomatis setiap 15 detik.
+    function scheduleRefresh() {
+        clearTimeout(refreshTimer);
+
+        refreshTimer = setTimeout(function () {
+            if (!document.hidden) {
+                refreshIntegrasi(false);
+            }
+
+            scheduleRefresh();
+        }, refreshInterval);
+    }
+
+    // Jika tab kembali aktif, jadwalkan pembaruan berikutnya.
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) {
+            refreshIntegrasi(false);
+        }
+    });
+
+    // Status jaringan.
+    window.addEventListener('offline', function () {
+        setLiveStatus(
+            'error',
+            'Perangkat sedang tidak terhubung ke internet.'
+        );
+    });
+
+    window.addEventListener('online', function () {
+        refreshIntegrasi(false);
+    });
+
+    updateLastUpdated();
+    scheduleRefresh();
 });
 </script>
 

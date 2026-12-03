@@ -100,7 +100,11 @@ $routes->post('dosen/simpan', 'DosenWeb::store', [
 // =====================================
 // HALAMAN WEB INTEGRASI
 // =====================================
-
+$routes->get(
+    'integrasi/refresh',
+    'Integrasi::refresh',
+    ['filter' => 'auth']
+);
 $routes->get('integrasi', 'Integrasi::index', [
     'filter' => 'auth'
 ]);
