@@ -1193,11 +1193,12 @@ document.addEventListener('DOMContentLoaded', function () {
             // SAME ORIGIN REQUEST
             if (targetUrl.origin === window.location.origin) {
 
-                const headers = {
-                    'Accept':'application/json'
+                                const headers = {
+                    'Accept': 'application/json'
                 };
 
                 if (apiKey) {
+                    headers['Authorization'] = `Bearer ${apiKey}`;
                     headers['X-API-KEY'] = apiKey;
                 }
 
